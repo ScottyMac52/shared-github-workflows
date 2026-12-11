@@ -117,6 +117,45 @@ jobs:
 
 ## Reusable .NET CI
 
+### Linux runner policy
+
+`reusable-dotnet-ci.yml` accepts `linux_runner` as a JSON `runs-on` value. Selection precedence is:
+
+1. Fork and Dependabot pull requests always use `ubuntu-latest`, including maintainer reruns.
+2. Explicit `with.linux_runner` input.
+3. The caller's `LINUX_RUNNER` Actions configuration variable (repository overrides organization).
+4. `["ubuntu-latest"]` when no override is configured.
+
+Organization owners can set **Settings > Secrets and variables > Actions > Variables > New organization variable**:
+
+```text
+Name: LINUX_RUNNER
+Value: ["self-hosted","Linux","X64"]
+```
+
+Allow the desired repositories in both the variable's visibility settings and the runner group. A repository can override the same variable in its own Actions settings, for example with `["ubuntu-latest"]` to opt out. Personal repositories use repository variables; GitHub does not provide personal-account-wide Actions variables or a personal-account runner pool.
+
+For an explicit caller override:
+
+```yaml
+with:
+  linux_runner: '["self-hosted","Linux","X64"]'
+```
+
+Groups can be supplied as a JSON object, e.g. `{"group":"linux-builds","labels":["self-hosted","Linux","X64"]}`. The selected labels/group must be accessible to the caller. Importing a workflow from this personal shared repository does not grant access to its owner's runners. An organization runner cannot serve a personal repository; register a repository-level runner for that caller, or move the repository into the organization. If using the same physical VM for several registrations, use separate runner directories/services and account for simultaneous resource usage.
+
+### Linux tools for standalone caller jobs
+
+Use `.github/actions/setup-linux-tools` at the same pinned provider commit after checkout. It needs Ubuntu x64 with Python 3.12+, Git, curl, tar, and the native .NET/Skia font dependencies. It adds `python`/`python3` aliases and a writable .NET install directory to the job, without sudo. Optional `powershell: 'true'` and `github_cli: 'true'` inputs install missing tools in the runner tool cache from official GitHub releases, requiring SHA256 verification and safe archive extraction. Existing system tools are reused. It avoids non-relocatable `setup-python` tool-cache installations on self-hosted Linux; keep `setup-python` for hosted or Windows jobs.
+
+For standalone jobs, use the same `LINUX_RUNNER` variable and fork/Dependabot fallback in `runs-on`. Reusable workflow inputs do not change unrelated jobs in the caller; every Linux job must opt in explicitly. HEIMDALL's caller workflows do this for CI layout, reporting, asset tests, release preflight, inventory, and publication, plus both reusable .NET calls.
+
+The workflow must be updated to a provider commit containing this input before passing it. Merge the provider PR before its consumer PR; pin the consumer to the tested provider commit. YAML-only edits do not need automatic CI. Local provider verification:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
+
 Use `.github/workflows/reusable-dotnet-ci.yml` when a repository needs explicit project selection instead of solution discovery. The workflow supports .NET 10, formatting verification, a Linux test build, an optional Windows presentation build, and independent per-assembly coverage gates.
 
 Coverage is evaluated with Coverlet's `minimum` statistic. `line_threshold` and `branch_threshold` are separate inputs, so an assembly must satisfy both gates independently; aggregate coverage cannot hide an under-tested layer.

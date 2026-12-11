@@ -3,6 +3,11 @@ name: Reusable - .NET CI
 on:
   workflow_call:
     inputs:
+      linux_runner:
+        description: JSON runs-on labels or group object; overrides caller LINUX_RUNNER variable
+        required: false
+        default: ''
+        type: string
       dotnet_version:
         description: .NET SDK version
         required: false
@@ -43,10 +48,13 @@ permissions:
 jobs:
   build-test-coverage:
     name: Build, test, and coverage gates
-    runs-on: ubuntu-latest
+    # Never route fork or Dependabot pull requests to a persistent runner.
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]')) && '["ubuntu-latest"]' || inputs.linux_runner || vars.LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: ${{ inputs.dotnet_version }}
       - name: Restore
