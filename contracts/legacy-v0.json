@@ -1,0 +1,180 @@
+{
+  "providerCommit": "87f6b0699071b4b61e1538b0ac1678b810179328",
+  "workflows": {
+    "reusable-build-and-release.yml": {
+      "inputs": {
+        "dotnet_version": {
+          "required": false,
+          "default": "10.0.x",
+          "type": "string"
+        },
+        "enable_installer": {
+          "required": false,
+          "default": false,
+          "type": "boolean"
+        },
+        "installer_iss_path": {
+          "required": false,
+          "default": "installer/installer.iss",
+          "type": "string"
+        },
+        "app_publisher": {
+          "required": false,
+          "default": "Vyper Industries",
+          "type": "string"
+        },
+        "skip_projects": {
+          "required": false,
+          "default": "LuaParser",
+          "type": "string"
+        },
+        "run_tests": {
+          "required": false,
+          "default": true,
+          "type": "boolean"
+        },
+        "run_coverage": {
+          "required": false,
+          "default": true,
+          "type": "boolean"
+        },
+        "run_build_release": {
+          "required": false,
+          "default": true,
+          "type": "boolean"
+        },
+        "ci_mode": {
+          "required": false,
+          "default": false,
+          "type": "boolean"
+        },
+        "create_release": {
+          "required": false,
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "outputs": [],
+      "secrets": [],
+      "jobs": [
+        "test",
+        "release"
+      ],
+      "jobNames": {
+        "test": "Run Unit Tests & Coverage",
+        "release": "Build & Release"
+      },
+      "jobOutputs": {
+        "test": [
+          "solution_file",
+          "app_project",
+          "app_name",
+          "artifact_base_name",
+          "build_mode"
+        ],
+        "release": []
+      }
+    },
+    "reusable-dotnet-ci.yml": {
+      "inputs": {
+        "linux_runner": {
+          "required": false,
+          "default": "",
+          "type": "string"
+        },
+        "dotnet_version": {
+          "required": false,
+          "default": "10.0.x",
+          "type": "string"
+        },
+        "test_project": {
+          "required": true,
+          "type": "string"
+        },
+        "presentation_project": {
+          "required": false,
+          "default": "",
+          "type": "string"
+        },
+        "coverage_include": {
+          "required": true,
+          "type": "string"
+        },
+        "line_threshold": {
+          "required": false,
+          "default": 80,
+          "type": "number"
+        },
+        "branch_threshold": {
+          "required": false,
+          "default": 80,
+          "type": "number"
+        },
+        "verify_format": {
+          "required": false,
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "outputs": [],
+      "secrets": [],
+      "jobs": [
+        "build-test-coverage",
+        "windows-presentation"
+      ],
+      "jobNames": {
+        "build-test-coverage": "Build, test, and coverage gates",
+        "windows-presentation": "Build Windows presentation project"
+      },
+      "jobOutputs": {
+        "build-test-coverage": [],
+        "windows-presentation": []
+      }
+    },
+    "reusable-dotnet-release.yml": {
+      "inputs": {
+        "dotnet_version": {
+          "required": false,
+          "default": "10.0.x",
+          "type": "string"
+        },
+        "app_project": {
+          "required": true,
+          "type": "string"
+        },
+        "app_name": {
+          "required": true,
+          "type": "string"
+        },
+        "installer_iss_path": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "outputs": [],
+      "secrets": [],
+      "jobs": [
+        "release"
+      ],
+      "jobNames": {
+        "release": "Build installer and publish release"
+      },
+      "jobOutputs": {
+        "release": []
+      }
+    }
+  },
+  "actions": {
+    "setup-linux-tools": {
+      "inputs": {
+        "powershell": {
+          "default": "false"
+        },
+        "github_cli": {
+          "default": "false"
+        }
+      },
+      "using": "composite"
+    }
+  }
+}

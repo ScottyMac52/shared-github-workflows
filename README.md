@@ -1,5 +1,18 @@
 # Shared Workflows for all repos
 
+## Polyglot CI/CD platform — Phase 0 (epic #5)
+
+The production workflows below remain unchanged. The proposed next-generation
+contracts are documented in the [compatibility baseline](docs/architecture/phase-0-baseline.md)
+and [typed v1 workflow design](docs/architecture/workflow-contract-v1.md).
+The [legacy API snapshot](contracts/legacy-v0.json) protects existing callers and
+the [v1 specification](contracts/v1.json) defines future .NET, Python, Node.js,
+packaging, signing, publication and deployment contracts.
+
+Phase 0 fixtures live under `tests/contracts/fixtures/` and are intentionally
+not executable workflows. See the [local contract tests](docs/architecture/workflow-contract-v1.md#contract-tests-local).
+Do not switch a consumer until its provider implementation has merged and been validated.
+
 ## Reusable Workflow Flowchart
 
 ```mermaid
@@ -47,22 +60,23 @@ flowchart TD
 name: CI / Build / Release
 
 on:
-  # 1. Every push to any branch → CI only (tests + coverage)
+  # Branch pushes and four-part tag pushes share one push mapping.
   push:
     branches:
       - '**'
+    tags:
+      - 'v*.*.*.*'
     paths-ignore:
-      - '.github/workflows/**'
+      - '**/*.yml'
+      - '**/*.yaml'
 
   # 2. Pull requests into main → full build but no release
   pull_request:
     branches:
       - main
-
-  # 3. Tag push → everything including release
-  push:
-    tags:
-      - 'v*.*.*.*'
+    paths-ignore:
+      - '**/*.yml'
+      - '**/*.yaml'
 
   workflow_dispatch:
 
@@ -70,7 +84,7 @@ jobs:
   ci:
     name: CI (Tests + Coverage)
     uses: ScottyMac52/shared-github-workflows/.github/workflows/reusable-build-and-release.yml@main
-    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref != 'refs/heads/main'
     with:
       dotnet_version: '10.0.x'
       run_tests: true
@@ -78,8 +92,7 @@ jobs:
       run_build_release: false
       ci_mode: true
       create_release: false
-    secrets:
-      inherit: true
+    secrets: inherit
 
   build-on-main:
     name: Build on PR / Merge to Main
@@ -93,8 +106,7 @@ jobs:
       ci_mode: false
       create_release: false          # ← No release on main merges
       enable_installer: false
-    secrets:
-      inherit: true
+    secrets: inherit
 
   release:
     name: Full Build + Release (Tag only)
@@ -108,8 +120,7 @@ jobs:
       ci_mode: false
       create_release: true
       enable_installer: false        # Change to true if you want Setup.exe
-    secrets:
-      inherit: true
+    secrets: inherit
 ```
 
 ## Samples

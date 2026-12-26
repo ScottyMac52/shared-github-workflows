@@ -1,0 +1,108 @@
+# Inert Phase 0 fixture; do not move to .github/workflows.
+name: Phase 0 inert contract fixture
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "**/*.yml"
+      - "**/*.yaml"
+  push:
+    branches:
+      - main
+    tags:
+      - v*
+    paths-ignore:
+      - "**/*.yml"
+      - "**/*.yaml"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+jobs:
+  identity:
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-release-identity.yml@1111111111111111111111111111111111111111
+    with:
+      version_policy: numeric-4
+  quality:
+    needs:
+      - identity
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-dotnet-ci.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      test_projects: '["tests/Example.Tests.csproj"]'
+      coverage_include: "[Example]*"
+      windows_tests: true
+      coverage_required: true
+      line_threshold: 80
+      branch_threshold: 80
+      crap_ceiling: 50
+  package:
+    needs:
+      - identity
+      - quality
+    if: ${{ needs.identity.outputs.release_eligible == 'true' }}
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-package-windows.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      release_version: ${{ needs.identity.outputs.version }}
+      release_tag: ${{ needs.identity.outputs.tag }}
+      quality_result: ${{ needs.quality.result }}
+      package_profile: dotnet-inno
+      package_script: scripts/package.ps1
+      artifact_name: tested-windows
+      checksum_manifest: dist/SHA256SUMS.txt
+      project_name: HEIMDALL
+      installer_output_dir: dist
+      non_installer_paths: '["dist/app.zip"]'
+  publish:
+    needs:
+      - identity
+      - quality
+      - package
+    if: ${{ needs.identity.outputs.release_eligible == 'true' }}
+    permissions:
+      contents: write
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-publish-artifacts.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      release_version: ${{ needs.identity.outputs.version }}
+      release_tag: ${{ needs.identity.outputs.tag }}
+      quality_result: ${{ needs.quality.result }}
+      package_result: ${{ needs.package.result }}
+      artifact_id: ${{ needs.package.outputs.artifact_id }}
+      artifact_digest: ${{ needs.package.outputs.artifact_digest }}
+      artifact_name: tested-windows
+      checksum_manifest: SHA256SUMS.txt
+      release_name: HEIMDALL
+      allow_owned_draft_resume: false
+      project_name: HEIMDALL
+      non_installer_assets: '["app.zip"]'
+      installer_name: ${{ needs.package.outputs.installer_name }}
+  candidate:
+    needs:
+      - identity
+      - quality
+    if: ${{ needs.identity.outputs.release_eligible == 'false' }}
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-package-candidate.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      quality_result: ${{ needs.quality.result }}
+      package_profile: dotnet-inno
+      package_script: scripts/package.ps1
+      artifact_name: candidate-windows
+      checksum_manifest: dist/SHA256SUMS.txt
+      version_manifest: release/version.json
+      project_name: HEIMDALL
+      installer_output_dir: dist
+      non_installer_paths: '["dist/app.zip"]'
