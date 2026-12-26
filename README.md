@@ -192,3 +192,7 @@ jobs:
       line_threshold: 80
       branch_threshold: 80
 ```
+
+### V1 shared CI infrastructure
+
+See [Phase 1A infrastructure](docs/architecture/phase-1a-infrastructure.md) for the hosted preflight, verified checkout, quality gate and diagnostic artifact action. Existing reusable workflows retain their legacy contract.

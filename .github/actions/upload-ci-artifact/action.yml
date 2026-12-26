@@ -1,0 +1,42 @@
+name: Upload CI diagnostics
+description: Validate artifact files, generate a source manifest and upload an immutable run-attempt artifact.
+inputs:
+  directory:
+    description: Workspace-relative directory containing diagnostic files
+    required: true
+  name:
+    description: Stage-specific artifact name prefix
+    required: true
+  source_commit:
+    description: Verified source commit from preflight
+    required: true
+  retention_days:
+    description: 0 uses repository default
+    default: '0'
+outputs:
+  artifact_id:
+    description: Immutable uploaded artifact ID
+    value: ${{ steps.upload.outputs.artifact-id }}
+  artifact_digest:
+    description: SHA256 digest returned by upload-artifact
+    value: ${{ steps.upload.outputs.artifact-digest }}
+runs:
+  using: composite
+  steps:
+    - id: prepare
+      uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+      with:
+        operation: artifact
+        artifact_directory: ${{ inputs.directory }}
+        artifact_name: ${{ inputs.name }}
+        source_commit: ${{ inputs.source_commit }}
+        retention_days: ${{ inputs.retention_days }}
+    - id: upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: ${{ steps.prepare.outputs.artifact_name }}
+        path: ${{ steps.prepare.outputs.artifact_path }}
+        retention-days: ${{ steps.prepare.outputs.retention_days }}
+        if-no-files-found: error
+        overwrite: false
+        include-hidden-files: false
