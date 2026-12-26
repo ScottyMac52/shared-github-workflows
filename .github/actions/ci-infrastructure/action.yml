@@ -1,0 +1,95 @@
+name: Shared CI infrastructure
+description: Verify source, plan runner matrix, check required stages or prepare immutable diagnostic artifacts.
+inputs:
+  operation:
+    description: plan, checkout, gate or artifact
+    required: true
+  token:
+    description: Read-only caller repository token for source operations
+    required: false
+  default_branch:
+    description: Trusted repository default branch
+    default: main
+  source_commit:
+    description: Verified preflight commit
+    required: false
+  source_object:
+    description: Verified advertised ref object from preflight
+    required: false
+  os_matrix:
+    description: linux, windows or both
+    default: both
+  linux_runner:
+    description: Explicit Linux runner JSON
+    default: ''
+  windows_runner:
+    description: Explicit Windows runner JSON
+    default: ''
+  linux_runner_default:
+    description: Caller Linux runner variable
+    default: ''
+  windows_runner_default:
+    description: Caller Windows runner variable
+    default: ''
+  pr_runner_policy:
+    description: all-hosted or private trusted same-repo opt-in
+    default: all-hosted
+  hosted_smoke:
+    description: Include separate hosted Windows smoke stage
+    default: 'false'
+  allow_release_runners:
+    description: Explicit opt-in to configured runners for a verified new tag
+    default: 'false'
+  timeout_minutes:
+    description: Quality job timeout, 1-360
+    default: '60'
+  retention_days:
+    description: Artifact retention, 0 uses repository default
+    default: '0'
+  required_stages:
+    description: JSON list of required job identifiers
+    default: '[]'
+  stage_results:
+    description: JSON direct needs context
+    default: '{}'
+  artifact_directory:
+    description: Workspace-relative directory containing diagnostics
+    default: ''
+  artifact_name:
+    description: Artifact name prefix unique to matrix stage
+    default: ''
+outputs:
+  matrix:
+    description: Validated matrix include JSON
+  required_stages:
+    description: Required stage identifiers
+  timeout_minutes:
+    description: Validated timeout
+  retention_days:
+    description: Validated retention
+  concurrency:
+    description: Provider CI concurrency group
+  cancel_in_progress:
+    description: False for tags
+  source_commit:
+    description: Exact verified commit
+  source_object:
+    description: Exact verified advertised ref object
+  tag_candidate:
+    description: Verified new-tag candidate, not authorization to publish
+  trusted_runner:
+    description: Configured runner may be used
+  source_path:
+    description: Fresh detached checkout directory
+  gate_passed:
+    description: All required stages succeeded
+  artifact_path:
+    description: Validated diagnostics path including manifest
+  artifact_name:
+    description: Run-attempt-scoped artifact name
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()
+
