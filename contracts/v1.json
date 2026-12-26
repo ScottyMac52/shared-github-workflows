@@ -410,11 +410,6 @@
           "required": true,
           "format": "nonempty"
         },
-        "artifact_paths": {
-          "type": "string",
-          "required": true,
-          "format": "json-paths"
-        },
         "checksum_manifest": {
           "type": "string",
           "required": true,
@@ -426,11 +421,27 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "project_name": {
+          "type": "string",
+          "required": true,
+          "format": "project-name"
+        },
+        "installer_output_dir": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "non_installer_paths": {
+          "type": "string",
+          "required": true,
+          "format": "json-non-installer-paths"
         }
       },
       "outputs": [
         "artifact_id",
-        "artifact_digest"
+        "artifact_digest",
+        "installer_name"
       ],
       "requires": [
         "identity",
@@ -481,11 +492,6 @@
           "required": true,
           "format": "nonempty"
         },
-        "expected_assets": {
-          "type": "string",
-          "required": true,
-          "format": "json-paths"
-        },
         "checksum_manifest": {
           "type": "string",
           "required": true,
@@ -523,6 +529,27 @@
           "from": {
             "stage": "sign",
             "result": true
+          }
+        },
+        "project_name": {
+          "type": "string",
+          "required": true,
+          "format": "project-name"
+        },
+        "non_installer_assets": {
+          "type": "string",
+          "required": true,
+          "format": "json-non-installer-assets"
+        },
+        "installer_name": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stages": [
+              "package",
+              "sign"
+            ],
+            "output": "installer_name"
           }
         }
       },
@@ -620,11 +647,6 @@
           "required": true,
           "format": "nonempty"
         },
-        "artifact_paths": {
-          "type": "string",
-          "required": true,
-          "format": "json-paths"
-        },
         "checksum_manifest": {
           "type": "string",
           "required": true,
@@ -641,11 +663,27 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "project_name": {
+          "type": "string",
+          "required": true,
+          "format": "project-name"
+        },
+        "installer_output_dir": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "non_installer_paths": {
+          "type": "string",
+          "required": true,
+          "format": "json-non-installer-paths"
         }
       },
       "outputs": [
         "artifact_id",
-        "artifact_digest"
+        "artifact_digest",
+        "installer_name"
       ],
       "requires": [
         "identity",
@@ -689,11 +727,6 @@
           "required": true,
           "format": "nonempty"
         },
-        "expected_assets": {
-          "type": "string",
-          "required": true,
-          "format": "json-paths"
-        },
         "checksum_manifest": {
           "type": "string",
           "required": true,
@@ -721,11 +754,30 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "project_name": {
+          "type": "string",
+          "required": true,
+          "format": "project-name"
+        },
+        "non_installer_assets": {
+          "type": "string",
+          "required": true,
+          "format": "json-non-installer-assets"
+        },
+        "installer_name": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "package",
+            "output": "installer_name"
+          }
         }
       },
       "outputs": [
         "artifact_id",
-        "artifact_digest"
+        "artifact_digest",
+        "installer_name"
       ],
       "requires": [
         "identity",
@@ -738,5 +790,24 @@
         "signing_password": false
       }
     }
+  },
+  "installerNaming": {
+    "pattern": "<shortname>_setup_<version>.exe",
+    "implementation": "contracts/installer-naming.cjs",
+    "projectNameSource": "configured application display name",
+    "normalization": "ASCII letters/digits; remove punctuation/special characters; collapse whitespace to underscore; trim and lowercase",
+    "versionSource": "validated unprefixed three- or four-component numeric version (preserve exactly)",
+    "examples": [
+      {
+        "projectName": "BIFROST VECTOR",
+        "version": "1.1.0.0",
+        "filename": "bifrost_vector_setup_1.1.0.0.exe"
+      },
+      {
+        "projectName": "HEIMDALL",
+        "version": "1.6.0.0",
+        "filename": "heimdall_setup_1.6.0.0.exe"
+      }
+    ]
   }
 }

@@ -59,8 +59,10 @@ jobs:
       package_profile: dotnet-inno
       package_script: scripts/package.ps1
       artifact_name: tested-windows
-      artifact_paths: '["dist/app.zip","dist/setup.exe","dist/SHA256SUMS.txt"]'
       checksum_manifest: dist/SHA256SUMS.txt
+      project_name: HEIMDALL
+      installer_output_dir: dist
+      non_installer_paths: '["dist/app.zip"]'
   publish:
     needs:
       - identity
@@ -79,10 +81,12 @@ jobs:
       artifact_id: ${{ needs.package.outputs.artifact_id }}
       artifact_digest: ${{ needs.package.outputs.artifact_digest }}
       artifact_name: tested-windows
-      expected_assets: '["app.zip","setup.exe","SHA256SUMS.txt"]'
       checksum_manifest: SHA256SUMS.txt
-      release_name: ExampleDotnet
+      release_name: HEIMDALL
       allow_owned_draft_resume: false
+      project_name: HEIMDALL
+      non_installer_assets: '["app.zip"]'
+      installer_name: ${{ needs.package.outputs.installer_name }}
   candidate:
     needs:
       - identity
@@ -97,6 +101,8 @@ jobs:
       package_profile: dotnet-inno
       package_script: scripts/package.ps1
       artifact_name: candidate-windows
-      artifact_paths: '["dist/app.zip","dist/setup.exe","dist/SHA256SUMS.txt"]'
       checksum_manifest: dist/SHA256SUMS.txt
       version_manifest: release/version.json
+      project_name: HEIMDALL
+      installer_output_dir: dist
+      non_installer_paths: '["dist/app.zip"]'

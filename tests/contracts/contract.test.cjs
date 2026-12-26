@@ -4,6 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const YAML = require('yaml');
+const {normalizeProjectName, installerFilename, assertInstallerFilename} = require('../../contracts/installer-naming.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const load = name => fs.readFileSync(path.join(root, name), 'utf8');
@@ -52,12 +53,17 @@ function checkLiteral(value, input) {
   if (value === '' && !input.required && input.default === '') return;
   switch (input.format) {
     case 'nonempty': assert.ok(value.trim(), 'Empty input'); break;
+    case 'project-name': normalizeProjectName(value); break;
     case 'repo-path': assert.ok(repoPath(value), 'Unsafe repository-relative path'); break;
     case 'branch': assert.ok(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value) && !value.includes('..') && !value.includes('//') && !value.endsWith('/'), 'Invalid branch'); break;
     case 'commit': assert.match(value, /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/); break;
     case 'version': assert.match(value, /^\d+\.\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/); break;
     case 'tag': assert.match(value, /^v\d+\.\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/); break;
     case 'json-paths': assert.ok(stringList(value).every(repoPath), 'Unsafe path in array'); break;
+    case 'json-non-installer-paths':
+      assert.ok(stringList(value, true).every(item => repoPath(item) && !/\.exe$/i.test(item)), 'Installer executable must use canonical name output'); break;
+    case 'json-non-installer-assets':
+      assert.ok(stringList(value, true).every(item => repoPath(item) && !item.includes('/') && !/\.exe$/i.test(item)), 'Installer executable must use canonical name output and assets must be basenames'); break;
     case 'json-strings': stringList(value, true); break;
     case 'json-targets': assert.ok(stringList(value).every(x => ['linux','windows'].includes(x)), 'Unknown deployment target'); break;
     case 'runner-json': {
@@ -149,6 +155,11 @@ function validateCaller(caller, proposed) {
     if (!proposed) continue;
     assert.deepEqual(job.permissions, {contents:spec.permission}, 'Incorrect least-privilege permission');
     const expectedStages = [...spec.requires];
+    if (spec.stage === 'sign' || spec.stage === 'publish') {
+      const packageJob = needs.find(dep => stageOf(caller.jobs[dep]) === 'package');
+      assert.ok(packageJob, 'Missing package dependency');
+      assert.equal(job.with.project_name, caller.jobs[packageJob].with.project_name, 'Project display name must match packaging');
+    }
     if (spec.stage === 'publish') {
       const signing = job.with.signing_mode || 'disabled';
       if (signing !== 'disabled') {
@@ -156,7 +167,7 @@ function validateCaller(caller, proposed) {
         assert.ok(job.with.sign_result, 'Missing signing result');
       } else assert.ok(!job.with.sign_result, 'Unexpected signing result');
       const producer = signing === 'disabled' ? 'package' : 'sign';
-      for (const key of ['artifact_id','artifact_digest']) {
+      for (const key of ['artifact_id','artifact_digest','installer_name']) {
         const id = needs.find(dep => stageOf(caller.jobs[dep]) === producer);
         assert.ok(job.with[key]?.includes('needs.' + id + '.outputs.'), 'Wrong publication producer');
       }
@@ -267,3 +278,45 @@ test('arbitrary command expression rejected', () => reject(x => {x.jobs.package.
 test('required signing rejects missing credential', () => reject(x => {delete x.jobs.sign.secrets.signing_password;}, /Incomplete signing credentials/, 'dotnet-signed'));
 test('signed publication cannot use unsigned package result', () => reject(x => {x.jobs.publish.with.artifact_id = '${{ needs.package.outputs.artifact_id }}';}, /Wrong publication producer/, 'dotnet-signed'));
 test('candidate packaging cannot become release packaging', () => reject(x => {x.jobs.candidate.if = '${{ needs.identity.outputs.release_eligible == \'true\' }}';}, /Missing release eligibility/));
+test('installer naming contract examples are canonical', () => {
+  for (const {projectName, version, filename} of v1.installerNaming.examples) {
+    assert.equal(installerFilename(projectName, version), filename);
+    assert.equal(assertInstallerFilename(projectName, version, filename), filename);
+  }
+});
+test('project name normalization removes punctuation and special characters, preserves words, and lowercases', () => {
+  assert.equal(normalizeProjectName('  BI:FROST!\t VECTOR#  '), 'bifrost_vector');
+  assert.equal(normalizeProjectName('A-B_C.D/E'), 'abcde');
+  assert.equal(normalizeProjectName('ProjectHopeLynden'), 'projecthopelynden');
+  assert.equal(normalizeProjectName('DCS \u00a9 10'), 'dcs_10');
+});
+test('invalid or empty normalized names fail closed', () => {
+  for (const input of ['', '   ', '---!_#', null]) assert.throws(() => normalizeProjectName(input), /display name/);
+});
+test('installer names preserve exact numeric version components without normalizing or adding v', () => {
+  assert.equal(installerFilename('Example', '1.1.0'), 'example_setup_1.1.0.exe');
+  assert.equal(installerFilename('Example', '1.01.0.0'), 'example_setup_1.01.0.0.exe');
+  for (const input of ['v1.1.0.0', '1.1', '1.1.0.0-beta', '1.1.0.0.0', '1.1.0/evil', '1.1.0\n', 1]) {
+    assert.throws(() => installerFilename('Example', input), /validated/);
+  }
+});
+test('noncanonical filename and oversized filename fail closed', () => {
+  for (const input of ['setup.exe','BIFROST_VECTOR_setup_1.1.0.0.exe','bifrost_vector_setup_1.1.0.exe','../bifrost_vector_setup_1.1.0.0.exe']) {
+    assert.throws(() => assertInstallerFilename('BIFROST VECTOR','1.1.0.0',input), /canonical filename/);
+  }
+  assert.throws(() => installerFilename('a'.repeat(256), '1.1.0.0'), /filename limit/);
+});
+test('candidate and release package require a valid display name', () => {
+  reject(x => {delete x.jobs.candidate.with.project_name;}, /Missing required input/);
+  reject(x => {x.jobs.package.with.project_name = '---';}, /empty shortname/);
+});
+test('additional artifacts cannot contain a hard-coded installer executable', () => {
+  reject(x => {x.jobs.package.with.non_installer_paths = '["dist/setup.exe"]';}, /canonical name output/);
+  reject(x => {x.jobs.publish.with.non_installer_assets = '["BIFROST-VECTOR-Setup.exe"]';}, /canonical name output/);
+});
+test('publication and signing must receive canonical installer-name output and correct project name', () => {
+  reject(x => {x.jobs.publish.with.installer_name = 'setup.exe';}, /direct needs/);
+  reject(x => {x.jobs.publish.with.project_name = 'Other';}, /Project display name must match/);
+  reject(x => {x.jobs.sign.with.installer_name = 'setup.exe';}, /direct needs/, 'dotnet-signed');
+  reject(x => {x.jobs.publish.with.installer_name = '${{ needs.package.outputs.installer_name }}';}, /Wrong publication producer/, 'dotnet-signed');
+});
