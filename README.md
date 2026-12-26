@@ -200,3 +200,7 @@ See [Phase 1A infrastructure](docs/architecture/phase-1a-infrastructure.md) for 
 ### V1 shared .NET quality adapter
 
 See [Phase 1B .NET quality](docs/architecture/phase-1b-dotnet.md) for explicit project/solution builds, independent assembly coverage and CRAP quality gates, hosted smoke and failure diagnostic reports. Validate with the manual-only hosted test workflow before migrating consumers.
+
+### V1 shared Python quality adapter
+
+See [Phase 1C Python quality](docs/architecture/phase-1c-python.md) for isolated Linux/Windows Python, verified portable CPython, Ruff/mypy/pytest/coverage/CRAP, wheel outputs, hosted Chromium and optional desktop acceptance. Use the manual hosted validation before migrating a consumer.

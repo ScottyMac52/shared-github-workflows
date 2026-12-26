@@ -354,6 +354,80 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "coverage_source_paths": {
+          "type": "string",
+          "required": false,
+          "default": "[\"src\"]",
+          "format": "json-paths"
+        },
+        "browser_marker": {
+          "type": "string",
+          "required": false,
+          "default": "browser",
+          "format": "nonempty"
+        },
+        "desktop_script": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "desktop_dependency_extras": {
+          "type": "string",
+          "required": false,
+          "default": "[\"desktop\",\"build\"]",
+          "format": "json-strings"
+        },
+        "desktop_output_dir": {
+          "type": "string",
+          "required": false,
+          "default": "dist/release",
+          "format": "repo-path"
+        },
+        "project_name": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "desktop_zip_template": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "windows_compiler_path": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "allow_persistent_desktop_build": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "allow_release_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 30,
+          "min": 1,
+          "max": 360
+        },
+        "artifact_prefix": {
+          "type": "string",
+          "required": false,
+          "default": "python-ci",
+          "format": "nonempty"
+        },
+        "project_directory": {
+          "type": "string",
+          "required": false,
+          "default": ".",
+          "format": "nonempty"
         }
       },
       "outputs": [

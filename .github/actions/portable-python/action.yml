@@ -1,0 +1,14 @@
+name: Verified portable CPython for Windows
+description: Install an exact official x64 CPython NuGet package in a scoped runner temp directory without machine or registry changes.
+inputs:
+  version:
+    description: Exact Python 3.x.y patch version
+    required: true
+outputs:
+  python_path:
+    description: Absolute path to verified interpreter
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()

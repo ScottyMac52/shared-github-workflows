@@ -68,3 +68,7 @@ See [shared CI infrastructure](phase-1a-infrastructure.md) for the implemented p
 ## Phase 1B .NET adapter
 
 See [shared .NET quality adapter](phase-1b-dotnet.md) for the implemented v1 .NET workflow and additive optional inputs. Existing legacy declarations are unchanged. Release identity and Python/Node adapter endpoints remain subsequent phases.
+
+## Phase 1C Python adapter
+
+See [shared Python quality adapter](phase-1c-python.md) for service-account-safe portable Python, independent quality gates, optional hosted Chromium/desktop acceptance, shared diagnostics, and additive optional inputs. Phase 2 remains responsible for release identity and actual release packaging/publishing.
