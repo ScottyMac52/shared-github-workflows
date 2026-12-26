@@ -1,0 +1,51 @@
+# Inert example; replace sentinel workflow refs with reviewed immutable provider revision.
+name: Infrastructure integration example
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan:
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@1111111111111111111111111111111111111111
+    with:
+      os_matrix: both
+      hosted_smoke: true
+      pr_runner_policy: all-hosted
+      timeout_minutes: 30
+  quality:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout_minutes) }}
+    concurrency:
+      group: ${{ needs.plan.outputs.concurrency }}-${{ matrix.stage }}
+      cancel-in-progress: ${{ fromJSON(needs.plan.outputs.cancel_in_progress) }}
+    steps:
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          source_object: ${{ needs.plan.outputs.source_object }}
+      - name: Example fixed Linux test command
+        if: matrix.os == 'linux'
+        shell: bash
+        working-directory: ${{ steps.source.outputs.source_path }}
+        run: git rev-parse HEAD
+      - name: Example fixed Windows test command
+        if: matrix.os == 'windows'
+        shell: pwsh
+        working-directory: ${{ steps.source.outputs.source_path }}
+        run: git rev-parse HEAD
+      # A real adapter creates a unique workspace-relative diagnostics directory
+      # and uses upload-ci-artifact with if: always() && steps.source.outcome == 'success'.
+  gate:
+    if: always()
+    needs: [plan, quality]
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@1111111111111111111111111111111111111111
+    with:
+      required_stages: '["plan","quality"]'
+      stage_results: ${{ toJSON(needs) }}

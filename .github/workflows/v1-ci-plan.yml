@@ -1,0 +1,87 @@
+name: V1 CI infrastructure plan
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        default: main
+      linux_runner:
+        type: string
+        default: ''
+      windows_runner:
+        type: string
+        default: ''
+      pr_runner_policy:
+        type: string
+        default: all-hosted
+      os_matrix:
+        type: string
+        default: both
+      hosted_smoke:
+        type: boolean
+        default: false
+      allow_release_runners:
+        type: boolean
+        default: false
+      timeout_minutes:
+        type: number
+        default: 60
+      retention_days:
+        type: number
+        default: 0
+    outputs:
+      matrix:
+        value: ${{ jobs.plan.outputs.matrix }}
+      required_stages:
+        value: ${{ jobs.plan.outputs.required_stages }}
+      source_commit:
+        value: ${{ jobs.plan.outputs.source_commit }}
+      source_object:
+        value: ${{ jobs.plan.outputs.source_object }}
+      tag_candidate:
+        value: ${{ jobs.plan.outputs.tag_candidate }}
+      trusted_runner:
+        value: ${{ jobs.plan.outputs.trusted_runner }}
+      timeout_minutes:
+        value: ${{ jobs.plan.outputs.timeout_minutes }}
+      retention_days:
+        value: ${{ jobs.plan.outputs.retention_days }}
+      concurrency:
+        value: ${{ jobs.plan.outputs.concurrency }}
+      cancel_in_progress:
+        value: ${{ jobs.plan.outputs.cancel_in_progress }}
+permissions:
+  contents: read
+jobs:
+  plan:
+    name: Verify source and plan CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      required_stages: ${{ steps.plan.outputs.required_stages }}
+      source_commit: ${{ steps.plan.outputs.source_commit }}
+      source_object: ${{ steps.plan.outputs.source_object }}
+      tag_candidate: ${{ steps.plan.outputs.tag_candidate }}
+      trusted_runner: ${{ steps.plan.outputs.trusted_runner }}
+      timeout_minutes: ${{ steps.plan.outputs.timeout_minutes }}
+      retention_days: ${{ steps.plan.outputs.retention_days }}
+      concurrency: ${{ steps.plan.outputs.concurrency }}
+      cancel_in_progress: ${{ steps.plan.outputs.cancel_in_progress }}
+    steps:
+      - id: plan
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: plan
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          linux_runner_default: ${{ vars.LINUX_RUNNER }}
+          windows_runner_default: ${{ vars.WINDOWS_RUNNER }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          os_matrix: ${{ inputs.os_matrix }}
+          hosted_smoke: ${{ inputs.hosted_smoke }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          timeout_minutes: ${{ inputs.timeout_minutes }}
+          retention_days: ${{ inputs.retention_days }}

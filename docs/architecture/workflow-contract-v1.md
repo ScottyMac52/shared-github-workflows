@@ -60,3 +60,7 @@ npm test
 ```
 
 Node tests use Node's built-in test runner and exact YAML parser version pinned in the test-only package (no production dependency). They parse provider YAML using YAML 1.2 with duplicate-key detection (including correct `on` handling), compare existing call declarations to the legacy baseline, validate v1 input defaults/dependencies, validate each inert caller, and reject missing/malformed inputs, invalid runner/target/pin, unsafe script paths, wrong dependencies, literal/synthetic result injection, bypassed release eligibility, elevated permissions and inherited secrets. These are syntax and interface tests, not a GitHub Actions runtime/actionlint integration, branch-protection test, coverage test of consumer projects, or proof of security. Runtime tests in Phases 1 and 2 are required before consumer migration. No workflow in this PR triggers tests or deployment automatically.
+
+## Phase 1A infrastructure implementation
+
+See [shared CI infrastructure](phase-1a-infrastructure.md) for the implemented preflight, checkout, runner matrix, gate and diagnostic artifact primitives. Stack adapters and live release identity remain subsequent phases.

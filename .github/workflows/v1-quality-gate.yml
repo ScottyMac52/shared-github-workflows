@@ -1,0 +1,23 @@
+name: V1 required quality gate
+on:
+  workflow_call:
+    inputs:
+      required_stages:
+        description: JSON list of required direct job IDs
+        type: string
+        required: true
+      stage_results:
+        description: JSON direct needs results, never synthetic statuses
+        type: string
+        required: true
+permissions: {}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: gate
+          required_stages: ${{ inputs.required_stages }}
+          stage_results: ${{ inputs.stage_results }}
