@@ -1,0 +1,56 @@
+# Inert Phase 0 fixture; do not move to .github/workflows.
+name: Phase 0 inert contract fixture
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "**/*.yml"
+      - "**/*.yaml"
+  push:
+    branches:
+      - main
+    tags:
+      - v*
+    paths-ignore:
+      - "**/*.yml"
+      - "**/*.yaml"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+jobs:
+  identity:
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-release-identity.yml@1111111111111111111111111111111111111111
+    with:
+      version_policy: repo-semver
+      version_validation_script: scripts/validate-version.mjs
+  quality:
+    needs:
+      - identity
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-node-ci.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      node_version: "22"
+      live_smoke_script: scripts/live-smoke.js
+  deploy:
+    needs:
+      - identity
+      - quality
+    if: ${{ needs.identity.outputs.release_eligible == 'true' }}
+    permissions:
+      contents: read
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-deploy-service.yml@1111111111111111111111111111111111111111
+    with:
+      source_commit: ${{ needs.identity.outputs.commit }}
+      release_version: ${{ needs.identity.outputs.version }}
+      release_tag: ${{ needs.identity.outputs.tag }}
+      quality_result: ${{ needs.quality.result }}
+      targets: '["linux","windows"]'
+      deploy_script: scripts/deploy.mjs

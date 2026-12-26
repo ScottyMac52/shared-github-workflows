@@ -1,0 +1,10 @@
+{
+  "name": "shared-workflows-contract-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test contract.test.cjs"
+  },
+  "devDependencies": {
+    "yaml": "2.9.0"
+  }
+}

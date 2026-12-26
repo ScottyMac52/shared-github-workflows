@@ -1,0 +1,742 @@
+{
+  "contractVersion": 1,
+  "status": "proposed-phase-0",
+  "fixtureRef": "1111111111111111111111111111111111111111",
+  "inputSets": {
+    "runner": {
+      "default_branch": {
+        "type": "string",
+        "required": false,
+        "default": "main",
+        "format": "branch"
+      },
+      "linux_runner": {
+        "type": "string",
+        "required": false,
+        "default": "",
+        "format": "runner-json"
+      },
+      "windows_runner": {
+        "type": "string",
+        "required": false,
+        "default": "",
+        "format": "runner-json"
+      },
+      "pr_runner_policy": {
+        "type": "string",
+        "required": false,
+        "default": "all-hosted",
+        "enum": [
+          "all-hosted",
+          "untrusted-hosted"
+        ]
+      }
+    },
+    "source": {
+      "source_commit": {
+        "type": "string",
+        "required": true,
+        "format": "commit",
+        "from": {
+          "stage": "identity",
+          "output": "commit"
+        }
+      }
+    },
+    "gates": {
+      "line_threshold": {
+        "type": "number",
+        "required": false,
+        "default": 80,
+        "min": 0,
+        "max": 100
+      },
+      "branch_threshold": {
+        "type": "number",
+        "required": false,
+        "default": 80,
+        "min": 0,
+        "max": 100
+      },
+      "crap_ceiling": {
+        "type": "number",
+        "required": false,
+        "default": 50,
+        "min": 1,
+        "max": 100000
+      },
+      "coverage_required": {
+        "type": "boolean",
+        "required": false,
+        "default": true
+      }
+    },
+    "quality": {
+      "quality_result": {
+        "type": "string",
+        "required": true,
+        "from": {
+          "stage": "quality",
+          "result": true
+        }
+      }
+    },
+    "release": {
+      "source_commit": {
+        "type": "string",
+        "required": true,
+        "format": "commit",
+        "from": {
+          "stage": "identity",
+          "output": "commit"
+        }
+      },
+      "release_version": {
+        "type": "string",
+        "required": true,
+        "format": "version",
+        "from": {
+          "stage": "identity",
+          "output": "version"
+        }
+      },
+      "release_tag": {
+        "type": "string",
+        "required": true,
+        "format": "tag",
+        "from": {
+          "stage": "identity",
+          "output": "tag"
+        }
+      },
+      "quality_result": {
+        "type": "string",
+        "required": true,
+        "from": {
+          "stage": "quality",
+          "result": true
+        }
+      }
+    }
+  },
+  "workflows": {
+    "v1-release-identity.yml": {
+      "stage": "identity",
+      "permission": "read",
+      "sets": [
+        "runner"
+      ],
+      "inputs": {
+        "version_policy": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "manifest_path": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "version_validation_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "allow_manifest_release": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      },
+      "outputs": [
+        "commit",
+        "version",
+        "tag",
+        "release_eligible"
+      ],
+      "requires": []
+    },
+    "v1-dotnet-ci.yml": {
+      "stage": "quality",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "source",
+        "gates"
+      ],
+      "inputs": {
+        "dotnet_version": {
+          "type": "string",
+          "required": false,
+          "default": "10.0.x"
+        },
+        "test_projects": {
+          "type": "string",
+          "required": true,
+          "format": "json-paths"
+        },
+        "coverage_include": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "presentation_project": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "verify_format": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "windows_tests": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "validation_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "smoke_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "coverage_artifact_id"
+      ],
+      "requires": [
+        "identity"
+      ]
+    },
+    "v1-python-ci.yml": {
+      "stage": "quality",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "source",
+        "gates"
+      ],
+      "inputs": {
+        "python_version": {
+          "type": "string",
+          "required": false,
+          "default": "3.12"
+        },
+        "python_windows_version": {
+          "type": "string",
+          "required": false,
+          "default": "3.12.10"
+        },
+        "dependency_extras": {
+          "type": "string",
+          "required": false,
+          "format": "json-strings",
+          "default": "[\"dev\"]"
+        },
+        "test_marker": {
+          "type": "string",
+          "required": false,
+          "default": "not browser"
+        },
+        "lint": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "format_check": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "type_check": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "build_wheel": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "browser_smoke": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "validation_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "coverage_artifact_id"
+      ],
+      "requires": [
+        "identity"
+      ]
+    },
+    "v1-node-ci.yml": {
+      "stage": "quality",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "source"
+      ],
+      "inputs": {
+        "node_version": {
+          "type": "string",
+          "required": false,
+          "default": "22"
+        },
+        "install_mode": {
+          "type": "string",
+          "required": false,
+          "default": "none",
+          "enum": [
+            "none",
+            "npm-ci"
+          ]
+        },
+        "test_profile": {
+          "type": "string",
+          "required": false,
+          "default": "node-test",
+          "enum": [
+            "node-test",
+            "npm-test"
+          ]
+        },
+        "live_smoke_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "coverage_required": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "line_threshold": {
+          "type": "number",
+          "required": false,
+          "default": 80,
+          "min": 0,
+          "max": 100
+        },
+        "branch_threshold": {
+          "type": "number",
+          "required": false,
+          "default": 80,
+          "min": 0,
+          "max": 100
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "coverage_artifact_id"
+      ],
+      "requires": [
+        "identity"
+      ]
+    },
+    "v1-package-windows.yml": {
+      "stage": "package",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "release"
+      ],
+      "inputs": {
+        "package_profile": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "dotnet-inno",
+            "python-desktop",
+            "scripted"
+          ]
+        },
+        "package_script": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "acceptance_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "artifact_name": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "artifact_paths": {
+          "type": "string",
+          "required": true,
+          "format": "json-paths"
+        },
+        "checksum_manifest": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "artifact_id",
+        "artifact_digest"
+      ],
+      "requires": [
+        "identity",
+        "quality"
+      ],
+      "releaseOnly": true
+    },
+    "v1-publish-artifacts.yml": {
+      "stage": "publish",
+      "permission": "write",
+      "sets": [
+        "runner",
+        "release"
+      ],
+      "inputs": {
+        "package_result": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "package",
+            "result": true
+          }
+        },
+        "artifact_id": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stages": [
+              "package",
+              "sign"
+            ],
+            "output": "artifact_id"
+          }
+        },
+        "artifact_digest": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stages": [
+              "package",
+              "sign"
+            ],
+            "output": "artifact_digest"
+          }
+        },
+        "artifact_name": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "expected_assets": {
+          "type": "string",
+          "required": true,
+          "format": "json-paths"
+        },
+        "checksum_manifest": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "release_name": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "notes_path": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "allow_owned_draft_resume": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "signing_mode": {
+          "type": "string",
+          "required": false,
+          "default": "disabled",
+          "enum": [
+            "disabled",
+            "optional",
+            "required"
+          ]
+        },
+        "sign_result": {
+          "type": "string",
+          "required": false,
+          "from": {
+            "stage": "sign",
+            "result": true
+          }
+        }
+      },
+      "outputs": [
+        "release_url"
+      ],
+      "requires": [
+        "identity",
+        "quality",
+        "package"
+      ],
+      "releaseOnly": true,
+      "optionalRequires": [
+        "sign"
+      ]
+    },
+    "v1-deploy-service.yml": {
+      "stage": "deploy",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "release"
+      ],
+      "inputs": {
+        "targets": {
+          "type": "string",
+          "required": true,
+          "format": "json-targets"
+        },
+        "deploy_script": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "health_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "rollback_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "target_results_artifact_id"
+      ],
+      "requires": [
+        "identity",
+        "quality"
+      ],
+      "releaseOnly": true
+    },
+    "v1-package-candidate.yml": {
+      "stage": "candidate",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "source",
+        "quality"
+      ],
+      "inputs": {
+        "package_profile": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "dotnet-inno",
+            "python-desktop",
+            "scripted"
+          ]
+        },
+        "package_script": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "acceptance_script": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
+        "artifact_name": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "artifact_paths": {
+          "type": "string",
+          "required": true,
+          "format": "json-paths"
+        },
+        "checksum_manifest": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "version_manifest": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "artifact_id",
+        "artifact_digest"
+      ],
+      "requires": [
+        "identity",
+        "quality"
+      ]
+    },
+    "v1-sign-artifacts.yml": {
+      "stage": "sign",
+      "permission": "read",
+      "sets": [
+        "runner",
+        "release"
+      ],
+      "inputs": {
+        "package_result": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "package",
+            "result": true
+          }
+        },
+        "artifact_id": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "package",
+            "output": "artifact_id"
+          }
+        },
+        "artifact_digest": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "package",
+            "output": "artifact_digest"
+          }
+        },
+        "artifact_name": {
+          "type": "string",
+          "required": true,
+          "format": "nonempty"
+        },
+        "expected_assets": {
+          "type": "string",
+          "required": true,
+          "format": "json-paths"
+        },
+        "checksum_manifest": {
+          "type": "string",
+          "required": true,
+          "format": "repo-path"
+        },
+        "signing_mode": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "optional",
+            "required"
+          ]
+        },
+        "signing_profile": {
+          "type": "string",
+          "required": false,
+          "default": "authenticode",
+          "enum": [
+            "authenticode"
+          ]
+        },
+        "retention_days": {
+          "type": "number",
+          "required": false,
+          "default": 0,
+          "min": 0,
+          "max": 90
+        }
+      },
+      "outputs": [
+        "artifact_id",
+        "artifact_digest"
+      ],
+      "requires": [
+        "identity",
+        "quality",
+        "package"
+      ],
+      "releaseOnly": true,
+      "secrets": {
+        "signing_certificate": false,
+        "signing_password": false
+      }
+    }
+  }
+}
