@@ -1,0 +1,107 @@
+name: Shared Python quality adapter
+description: Configure or run a fixed Python quality stage and verify aggregated diagnostics.
+inputs:
+  operation:
+    description: operation
+    required: true
+  stage:
+    description: stage
+    default: ""
+  source_path:
+    description: source path
+    default: ""
+  python_path:
+    description: python path
+    default: ""
+  runner_environment:
+    description: runner environment
+    default: ""
+  required_stages:
+    description: required stages
+    default: "[]"
+  source_commit:
+    description: source commit
+    required: true
+  line_threshold:
+    description: line threshold
+    default: "80"
+  branch_threshold:
+    description: branch threshold
+    default: "80"
+  crap_ceiling:
+    description: crap ceiling
+    default: "50"
+  coverage_required:
+    description: coverage required
+    default: "true"
+  python_version:
+    description: python version
+    default: "3.12"
+  python_windows_version:
+    description: python windows version
+    default: "3.12.10"
+  dependency_extras:
+    description: dependency extras
+    default: "[\"dev\"]"
+  test_marker:
+    description: test marker
+    default: "not browser"
+  lint:
+    description: lint
+    default: "true"
+  format_check:
+    description: format check
+    default: "true"
+  type_check:
+    description: type check
+    default: "true"
+  build_wheel:
+    description: build wheel
+    default: "true"
+  browser_smoke:
+    description: browser smoke
+    default: "false"
+  validation_script:
+    description: validation script
+    default: ""
+  coverage_source_paths:
+    description: coverage source paths
+    default: "[\"src\"]"
+  browser_marker:
+    description: browser marker
+    default: "browser"
+  desktop_script:
+    description: desktop script
+    default: ""
+  desktop_dependency_extras:
+    description: desktop dependency extras
+    default: "[\"desktop\",\"build\"]"
+  desktop_output_dir:
+    description: desktop output dir
+    default: "dist/release"
+  project_name:
+    description: project name
+    default: ""
+  desktop_zip_template:
+    description: desktop zip template
+    default: ""
+  windows_compiler_path:
+    description: windows compiler path
+    default: ""
+  allow_persistent_desktop_build:
+    description: allow persistent desktop build
+    default: "false"
+  artifact_prefix:
+    description: artifact prefix
+    default: "python-ci"
+  project_directory:
+    description: Workspace-relative Python project directory; dot for repository root
+    default: '.'
+outputs:
+  diagnostics_dir:
+    description: Workspace-relative diagnostics directory
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()

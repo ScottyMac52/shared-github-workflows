@@ -1,34 +1,11 @@
 """Read-only, fail-closed .NET quality/reporting primitives (Python standard library)."""
 import html
 import json
-import math
 from pathlib import Path
 import xml.etree.ElementTree as ET
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-def document(path, tag):
-    path = Path(path)
-    require(0 < path.stat().st_size <= 256 * 1024 * 1024, "Missing or oversized report")
-    data = path.read_bytes()
-    plain = data.replace(b"\x00", b"").upper()
-    require(b"<!DOCTYPE" not in plain and b"<!ENTITY" not in plain, "DTD/entities are forbidden")
-    root = ET.fromstring(data)
-    for node in root.iter():
-        node.tag = node.tag.rsplit("}", 1)[-1]
-    require(root.tag == tag, f"Expected {tag} XML")
-    return root
-
-def number(value, low, high):
-    n = float(value)
-    require(math.isfinite(n) and low <= n <= high, "Invalid numeric metric")
-    return n
-
-def count(value):
-    require(isinstance(value, str) and value.isascii() and value.isdecimal(), "Invalid counter")
-    return int(value)
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "quality-common"))
+from quality_support import require, number, crap_score, document, count
 
 def trx(path):
     root = document(path, "TestRun")
@@ -86,7 +63,7 @@ def method_risk(paths, assemblies, ceiling):
                         complexity = count(method.get("cyclomaticComplexity"))
                         require(complexity >= 1, "Invalid complexity")
                         coverage = number(method.get("sequenceCoverage"), 0, 100)
-                        score = complexity ** 2 * (1 - coverage / 100) ** 3 + complexity
+                        score = crap_score(complexity, coverage)
                         rows.append(dict(assembly=assembly, method=name, class_name=cls.findtext("FullName", ""),
                                          complexity=complexity, line=coverage, crap=score, report=path.name))
                         measured += 1
