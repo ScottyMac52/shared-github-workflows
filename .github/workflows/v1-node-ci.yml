@@ -1,0 +1,272 @@
+name: V1 Node.js CI
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        required: false
+        default: "main"
+      linux_runner:
+        type: string
+        required: false
+        default: ""
+      windows_runner:
+        type: string
+        required: false
+        default: ""
+      pr_runner_policy:
+        type: string
+        required: false
+        default: "all-hosted"
+      source_commit:
+        type: string
+        required: true
+      node_version:
+        type: string
+        required: false
+        default: "22"
+      install_mode:
+        type: string
+        required: false
+        default: "none"
+      test_profile:
+        type: string
+        required: false
+        default: "node-test"
+      live_smoke_script:
+        type: string
+        required: false
+        default: ""
+      coverage_required:
+        type: boolean
+        required: false
+        default: false
+      line_threshold:
+        type: number
+        required: false
+        default: 80
+      branch_threshold:
+        type: number
+        required: false
+        default: 80
+      retention_days:
+        type: number
+        required: false
+        default: 0
+      project_directory:
+        type: string
+        required: false
+        default: "."
+      coverage_source_paths:
+        type: string
+        required: false
+        default: "[\"src\"]"
+      npm_install_scripts:
+        type: boolean
+        required: false
+        default: false
+      npm_test_report_path:
+        type: string
+        required: false
+        default: ""
+      npm_coverage_report_path:
+        type: string
+        required: false
+        default: ""
+      allow_live_smoke:
+        type: boolean
+        required: false
+        default: false
+      allow_release_runners:
+        type: boolean
+        required: false
+        default: false
+      timeout_minutes:
+        type: number
+        required: false
+        default: 15
+      artifact_prefix:
+        type: string
+        required: false
+        default: "node-ci"
+    outputs:
+      coverage_artifact_id:
+        description: Immutable aggregate Node.js quality diagnostics artifact ID (including when coverage is disabled)
+        value: ${{ jobs.report.outputs.coverage_artifact_id }}
+permissions:
+  contents: read
+jobs:
+  config:
+    name: Validate Node.js contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@adc0a274744a39cd62321c73aa2da4f64efa1049
+        with:
+          operation: validate
+          source_commit: ${{ inputs.source_commit }}
+          default_branch: ${{ inputs.default_branch }}
+          node_version: ${{ inputs.node_version }}
+          install_mode: ${{ inputs.install_mode }}
+          test_profile: ${{ inputs.test_profile }}
+          live_smoke_script: ${{ inputs.live_smoke_script }}
+          coverage_required: ${{ inputs.coverage_required }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          project_directory: ${{ inputs.project_directory }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          npm_install_scripts: ${{ inputs.npm_install_scripts }}
+          npm_test_report_path: ${{ inputs.npm_test_report_path }}
+          npm_coverage_report_path: ${{ inputs.npm_coverage_report_path }}
+          allow_live_smoke: ${{ inputs.allow_live_smoke }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+  plan:
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    with:
+      default_branch: ${{ inputs.default_branch }}
+      linux_runner: ${{ inputs.linux_runner }}
+      windows_runner: ${{ inputs.windows_runner }}
+      pr_runner_policy: ${{ inputs.pr_runner_policy }}
+      os_matrix: both
+      allow_release_runners: ${{ inputs.allow_release_runners }}
+      timeout_minutes: ${{ inputs.timeout_minutes }}
+      retention_days: ${{ inputs.retention_days }}
+  quality:
+    name: Node.js quality (${{ matrix.stage }})
+    needs: [config, plan]
+    if: ${{ needs.plan.outputs.source_commit == inputs.source_commit }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout_minutes) }}
+    concurrency:
+      group: ${{ needs.plan.outputs.concurrency }}-${{ inputs.artifact_prefix }}-${{ matrix.stage }}
+      cancel-in-progress: ${{ fromJSON(needs.plan.outputs.cancel_in_progress) }}
+    steps:
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          source_object: ${{ needs.plan.outputs.source_object }}
+      - name: Prepare self-hosted Linux tools
+        if: ${{ runner.os == 'Linux' && runner.environment == 'self-hosted' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+      - name: Set up hosted Linux provider runtime
+        if: ${{ runner.os == 'Linux' && runner.environment == 'github-hosted' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify portable Windows provider runtime
+        if: ${{ runner.os == 'Windows' }}
+        id: portable
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        with:
+          version: '3.12.10'
+      - name: Set up project Node runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ inputs.node_version }}
+          package-manager-cache: false
+      - name: Execute fixed Node.js quality profile
+        id: node
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@adc0a274744a39cd62321c73aa2da4f64efa1049
+        with:
+          operation: run
+          stage: ${{ matrix.stage }}
+          source_path: ${{ steps.source.outputs.source_path }}
+          python_path: ${{ steps.portable.outputs.python_path }}
+          runner_environment: ${{ runner.environment }}
+          runner_name: ${{ runner.name }}
+          trusted_runner: ${{ needs.plan.outputs.trusted_runner }}
+          tag_candidate: ${{ needs.plan.outputs.tag_candidate }}
+          source_commit: ${{ inputs.source_commit }}
+          default_branch: ${{ inputs.default_branch }}
+          node_version: ${{ inputs.node_version }}
+          install_mode: ${{ inputs.install_mode }}
+          test_profile: ${{ inputs.test_profile }}
+          live_smoke_script: ${{ inputs.live_smoke_script }}
+          coverage_required: ${{ inputs.coverage_required }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          project_directory: ${{ inputs.project_directory }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          npm_install_scripts: ${{ inputs.npm_install_scripts }}
+          npm_test_report_path: ${{ inputs.npm_test_report_path }}
+          npm_coverage_report_path: ${{ inputs.npm_coverage_report_path }}
+          allow_live_smoke: ${{ inputs.allow_live_smoke }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+      - name: Upload stage diagnostics
+        if: ${{ always() && !cancelled() && steps.node.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          name: ${{ inputs.artifact_prefix }}-${{ matrix.stage }}
+          directory: ${{ steps.node.outputs.diagnostics_dir }}
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          retention_days: ${{ needs.plan.outputs.retention_days }}
+  report:
+    name: Collect Node.js diagnostics
+    needs: [config, plan, quality]
+    if: ${{ always() && !cancelled() && needs.config.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.source_commit == inputs.source_commit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      coverage_artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: ${{ inputs.artifact_prefix }}-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: node-summary
+          merge-multiple: false
+      - name: Verify and index stage diagnostics
+        id: aggregate
+        if: ${{ !cancelled() }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@adc0a274744a39cd62321c73aa2da4f64efa1049
+        with:
+          operation: aggregate
+          required_stages: ${{ needs.plan.outputs.required_stages }}
+          source_commit: ${{ inputs.source_commit }}
+          default_branch: ${{ inputs.default_branch }}
+          node_version: ${{ inputs.node_version }}
+          install_mode: ${{ inputs.install_mode }}
+          test_profile: ${{ inputs.test_profile }}
+          live_smoke_script: ${{ inputs.live_smoke_script }}
+          coverage_required: ${{ inputs.coverage_required }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          project_directory: ${{ inputs.project_directory }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          npm_install_scripts: ${{ inputs.npm_install_scripts }}
+          npm_test_report_path: ${{ inputs.npm_test_report_path }}
+          npm_coverage_report_path: ${{ inputs.npm_coverage_report_path }}
+          allow_live_smoke: ${{ inputs.allow_live_smoke }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+      - name: Upload aggregate report
+        id: upload
+        if: ${{ always() && !cancelled() && steps.aggregate.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          directory: ${{ steps.aggregate.outputs.diagnostics_dir }}
+          name: ${{ inputs.artifact_prefix }}-combined
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          retention_days: ${{ needs.plan.outputs.retention_days }}
+  gate:
+    name: Required Node.js quality gates
+    needs: [config, plan, quality, report]
+    if: ${{ always() }}
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    with:
+      required_stages: '["config","plan","quality","report"]'
+      stage_results: ${{ toJSON(needs) }}

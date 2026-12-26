@@ -1,0 +1,80 @@
+name: Validate v1 Node.js adapter (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-tests:
+    name: Provider tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Provider quality unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Infrastructure and portable Python digest tests
+        run: node --test tests/infrastructure/*.test.cjs
+      - name: Install pinned test parser
+        working-directory: tests/contracts
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Contract/YAML tests
+        working-directory: tests/contracts
+        run: npm test
+  integration:
+    name: Disposable Node.js node-test integration
+    needs: provider-tests
+    uses: ./.github/workflows/v1-node-ci.yml
+    with:
+      source_commit: ${{ github.sha }}
+      default_branch: main
+      linux_runner: '["ubuntu-latest"]'
+      windows_runner: '["windows-latest"]'
+      pr_runner_policy: all-hosted
+      project_directory: tests/node-fixture
+      node_version: '22'
+      install_mode: none
+      test_profile: node-test
+      coverage_required: true
+      coverage_source_paths: '["src"]'
+      line_threshold: 80
+      branch_threshold: 80
+      retention_days: 3
+      timeout_minutes: 15
+      artifact_prefix: v1-node-node-test
+      allow_release_runners: false
+      allow_live_smoke: false
+  npm-integration:
+    name: Disposable Node.js npm-test integration
+    needs: provider-tests
+    uses: ./.github/workflows/v1-node-ci.yml
+    with:
+      source_commit: ${{ github.sha }}
+      default_branch: main
+      linux_runner: '["ubuntu-latest"]'
+      windows_runner: '["windows-latest"]'
+      pr_runner_policy: all-hosted
+      project_directory: tests/node-fixture
+      node_version: '22'
+      install_mode: npm-ci
+      test_profile: npm-test
+      coverage_required: true
+      coverage_source_paths: '["src"]'
+      line_threshold: 80
+      branch_threshold: 80
+      retention_days: 3
+      timeout_minutes: 15
+      artifact_prefix: v1-node-npm-test
+      allow_release_runners: false
+      allow_live_smoke: false

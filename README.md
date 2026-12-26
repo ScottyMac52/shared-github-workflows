@@ -204,3 +204,7 @@ See [Phase 1B .NET quality](docs/architecture/phase-1b-dotnet.md) for explicit p
 ### V1 shared Python quality adapter
 
 See [Phase 1C Python quality](docs/architecture/phase-1c-python.md) for isolated Linux/Windows Python, verified portable CPython, Ruff/mypy/pytest/coverage/CRAP, wheel outputs, hosted Chromium and optional desktop acceptance. Use the manual hosted validation before migrating a consumer.
+
+### V1 shared Node.js quality adapter
+
+See [Phase 1D Node.js quality](docs/architecture/phase-1d-node.md) for dependency-free defaults, optional npm CI, TAP/JUnit and opt-in LCOV thresholds, shared runner routing and trusted self-hosted live smoke. Validate manually on GitHub-hosted Linux and Windows before migrating consumers.
