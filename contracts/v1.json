@@ -221,6 +221,63 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "linux_tests": {
+          "type": "boolean",
+          "required": false,
+          "default": true
+        },
+        "coverage_os": {
+          "type": "string",
+          "required": false,
+          "default": "linux",
+          "enum": [
+            "linux",
+            "windows",
+            "both"
+          ]
+        },
+        "build_projects": {
+          "type": "string",
+          "required": false,
+          "default": "[]",
+          "format": "json-strings"
+        },
+        "windows_build_projects": {
+          "type": "string",
+          "required": false,
+          "default": "[]",
+          "format": "json-strings"
+        },
+        "windows_test_projects": {
+          "type": "string",
+          "required": false,
+          "default": "[]",
+          "format": "json-strings"
+        },
+        "windows_validation_script": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "allow_release_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 60,
+          "min": 1,
+          "max": 360
+        },
+        "artifact_prefix": {
+          "type": "string",
+          "required": false,
+          "default": "dotnet-ci",
+          "format": "nonempty"
         }
       },
       "outputs": [

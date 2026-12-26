@@ -1,0 +1,83 @@
+name: Shared .NET quality adapter
+description: Validate explicit .NET inputs, execute the selected stage, or verify and aggregate diagnostics.
+inputs:
+  operation:
+    description: operation
+    required: true
+  stage:
+    description: stage
+    default: ""
+  source_path:
+    description: source path
+    default: ""
+  required_stages:
+    description: required stages
+    default: "[]"
+  source_commit:
+    description: source commit
+    required: true
+  artifact_prefix:
+    description: artifact prefix
+    default: "dotnet-ci"
+  dotnet_version:
+    description: dotnet version
+    default: "10.0.x"
+  linux_tests:
+    description: linux tests
+    default: "true"
+  windows_tests:
+    description: windows tests
+    default: "false"
+  coverage_required:
+    description: coverage required
+    default: "true"
+  coverage_os:
+    description: coverage os
+    default: "linux"
+  test_projects:
+    description: test projects
+    required: true
+  windows_test_projects:
+    description: windows test projects
+    default: "[]"
+  build_projects:
+    description: build projects
+    default: "[]"
+  windows_build_projects:
+    description: windows build projects
+    default: "[]"
+  presentation_project:
+    description: presentation project
+    default: ""
+  validation_script:
+    description: validation script
+    default: ""
+  windows_validation_script:
+    description: windows validation script
+    default: ""
+  smoke_script:
+    description: smoke script
+    default: ""
+  verify_format:
+    description: verify format
+    default: "true"
+  line_threshold:
+    description: line threshold
+    default: "80"
+  branch_threshold:
+    description: branch threshold
+    default: "80"
+  crap_ceiling:
+    description: crap ceiling
+    default: "50"
+  coverage_include:
+    description: coverage include
+    required: true
+outputs:
+  diagnostics_dir:
+    description: Workspace-relative diagnostics directory
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()
