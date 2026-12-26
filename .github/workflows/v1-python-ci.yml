@@ -1,0 +1,338 @@
+name: V1 Python CI
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        required: false
+        default: "main"
+      linux_runner:
+        type: string
+        required: false
+        default: ""
+      windows_runner:
+        type: string
+        required: false
+        default: ""
+      pr_runner_policy:
+        type: string
+        required: false
+        default: "all-hosted"
+      source_commit:
+        type: string
+        required: true
+      line_threshold:
+        type: number
+        required: false
+        default: 80
+      branch_threshold:
+        type: number
+        required: false
+        default: 80
+      crap_ceiling:
+        type: number
+        required: false
+        default: 50
+      coverage_required:
+        type: boolean
+        required: false
+        default: true
+      python_version:
+        type: string
+        required: false
+        default: "3.12"
+      python_windows_version:
+        type: string
+        required: false
+        default: "3.12.10"
+      dependency_extras:
+        type: string
+        required: false
+        default: "[\"dev\"]"
+      test_marker:
+        type: string
+        required: false
+        default: "not browser"
+      lint:
+        type: boolean
+        required: false
+        default: true
+      format_check:
+        type: boolean
+        required: false
+        default: true
+      type_check:
+        type: boolean
+        required: false
+        default: true
+      build_wheel:
+        type: boolean
+        required: false
+        default: true
+      browser_smoke:
+        type: boolean
+        required: false
+        default: false
+      validation_script:
+        type: string
+        required: false
+        default: ""
+      retention_days:
+        type: number
+        required: false
+        default: 0
+      coverage_source_paths:
+        type: string
+        required: false
+        default: "[\"src\"]"
+      browser_marker:
+        type: string
+        required: false
+        default: "browser"
+      desktop_script:
+        type: string
+        required: false
+        default: ""
+      desktop_dependency_extras:
+        type: string
+        required: false
+        default: "[\"desktop\",\"build\"]"
+      desktop_output_dir:
+        type: string
+        required: false
+        default: "dist/release"
+      project_name:
+        type: string
+        required: false
+        default: ""
+      desktop_zip_template:
+        type: string
+        required: false
+        default: ""
+      windows_compiler_path:
+        type: string
+        required: false
+        default: ""
+      allow_persistent_desktop_build:
+        type: boolean
+        required: false
+        default: false
+      allow_release_runners:
+        type: boolean
+        required: false
+        default: false
+      timeout_minutes:
+        type: number
+        required: false
+        default: 30
+      artifact_prefix:
+        type: string
+        required: false
+        default: "python-ci"
+      project_directory:
+        type: string
+        required: false
+        default: "."
+    outputs:
+      coverage_artifact_id:
+        description: Immutable aggregate Python quality diagnostics artifact ID
+        value: ${{ jobs.report.outputs.coverage_artifact_id }}
+permissions:
+  contents: read
+jobs:
+  config:
+    name: Validate Python contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        with:
+          operation: validate
+          source_commit: ${{ inputs.source_commit }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          crap_ceiling: ${{ inputs.crap_ceiling }}
+          coverage_required: ${{ inputs.coverage_required }}
+          python_version: ${{ inputs.python_version }}
+          python_windows_version: ${{ inputs.python_windows_version }}
+          dependency_extras: ${{ inputs.dependency_extras }}
+          test_marker: ${{ inputs.test_marker }}
+          lint: ${{ inputs.lint }}
+          format_check: ${{ inputs.format_check }}
+          type_check: ${{ inputs.type_check }}
+          build_wheel: ${{ inputs.build_wheel }}
+          browser_smoke: ${{ inputs.browser_smoke }}
+          validation_script: ${{ inputs.validation_script }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          browser_marker: ${{ inputs.browser_marker }}
+          desktop_script: ${{ inputs.desktop_script }}
+          desktop_dependency_extras: ${{ inputs.desktop_dependency_extras }}
+          desktop_output_dir: ${{ inputs.desktop_output_dir }}
+          project_name: ${{ inputs.project_name }}
+          desktop_zip_template: ${{ inputs.desktop_zip_template }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path }}
+          allow_persistent_desktop_build: ${{ inputs.allow_persistent_desktop_build }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+          project_directory: ${{ inputs.project_directory }}
+  plan:
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    with:
+      default_branch: ${{ inputs.default_branch }}
+      linux_runner: ${{ inputs.linux_runner }}
+      windows_runner: ${{ inputs.windows_runner }}
+      pr_runner_policy: ${{ inputs.pr_runner_policy }}
+      os_matrix: both
+      hosted_smoke: ${{ inputs.browser_smoke }}
+      allow_release_runners: ${{ inputs.allow_release_runners }}
+      timeout_minutes: ${{ inputs.timeout_minutes }}
+      retention_days: ${{ inputs.retention_days }}
+  quality:
+    name: Python quality (${{ matrix.stage }})
+    needs: [config, plan]
+    if: ${{ needs.plan.outputs.source_commit == inputs.source_commit }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout_minutes) }}
+    concurrency:
+      group: ${{ needs.plan.outputs.concurrency }}-${{ inputs.artifact_prefix }}-${{ matrix.stage }}
+      cancel-in-progress: ${{ fromJSON(needs.plan.outputs.cancel_in_progress) }}
+    steps:
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          source_object: ${{ needs.plan.outputs.source_object }}
+      - name: Prepare self-hosted Linux tools
+        if: ${{ runner.os == 'Linux' && runner.environment == 'self-hosted' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          powershell: ${{ endsWith(inputs.validation_script, '.ps1') }}
+      - name: Set up Python on Linux
+        if: ${{ runner.os == 'Linux' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ inputs.python_version }}
+      - name: Verify and provision portable Windows Python
+        if: ${{ runner.os == 'Windows' }}
+        id: portable
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        with:
+          version: ${{ inputs.python_windows_version }}
+      - name: Execute fixed Python quality profile
+        id: python
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        with:
+          operation: run
+          stage: ${{ matrix.stage }}
+          source_path: ${{ steps.source.outputs.source_path }}
+          python_path: ${{ steps.portable.outputs.python_path }}
+          runner_environment: ${{ runner.environment }}
+          source_commit: ${{ inputs.source_commit }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          crap_ceiling: ${{ inputs.crap_ceiling }}
+          coverage_required: ${{ inputs.coverage_required }}
+          python_version: ${{ inputs.python_version }}
+          python_windows_version: ${{ inputs.python_windows_version }}
+          dependency_extras: ${{ inputs.dependency_extras }}
+          test_marker: ${{ inputs.test_marker }}
+          lint: ${{ inputs.lint }}
+          format_check: ${{ inputs.format_check }}
+          type_check: ${{ inputs.type_check }}
+          build_wheel: ${{ inputs.build_wheel }}
+          browser_smoke: ${{ inputs.browser_smoke }}
+          validation_script: ${{ inputs.validation_script }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          browser_marker: ${{ inputs.browser_marker }}
+          desktop_script: ${{ inputs.desktop_script }}
+          desktop_dependency_extras: ${{ inputs.desktop_dependency_extras }}
+          desktop_output_dir: ${{ inputs.desktop_output_dir }}
+          project_name: ${{ inputs.project_name }}
+          desktop_zip_template: ${{ inputs.desktop_zip_template }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path || vars.INNO_SETUP_ISCC }}
+          allow_persistent_desktop_build: ${{ inputs.allow_persistent_desktop_build }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+          project_directory: ${{ inputs.project_directory }}
+      - name: Upload stage diagnostics and tested build outputs
+        if: ${{ always() && !cancelled() && steps.python.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          name: ${{ inputs.artifact_prefix }}-${{ matrix.stage }}
+          directory: ${{ steps.python.outputs.diagnostics_dir }}
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          retention_days: ${{ needs.plan.outputs.retention_days }}
+  report:
+    name: Collect Python quality diagnostics
+    needs: [config, plan, quality]
+    if: ${{ always() && !cancelled() && needs.config.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.source_commit == inputs.source_commit }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      coverage_artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: ${{ inputs.artifact_prefix }}-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: python-summary
+          merge-multiple: false
+      - name: Verify and index stage diagnostics
+        id: aggregate
+        if: ${{ !cancelled() }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        with:
+          operation: aggregate
+          required_stages: ${{ needs.plan.outputs.required_stages }}
+          source_commit: ${{ inputs.source_commit }}
+          line_threshold: ${{ inputs.line_threshold }}
+          branch_threshold: ${{ inputs.branch_threshold }}
+          crap_ceiling: ${{ inputs.crap_ceiling }}
+          coverage_required: ${{ inputs.coverage_required }}
+          python_version: ${{ inputs.python_version }}
+          python_windows_version: ${{ inputs.python_windows_version }}
+          dependency_extras: ${{ inputs.dependency_extras }}
+          test_marker: ${{ inputs.test_marker }}
+          lint: ${{ inputs.lint }}
+          format_check: ${{ inputs.format_check }}
+          type_check: ${{ inputs.type_check }}
+          build_wheel: ${{ inputs.build_wheel }}
+          browser_smoke: ${{ inputs.browser_smoke }}
+          validation_script: ${{ inputs.validation_script }}
+          coverage_source_paths: ${{ inputs.coverage_source_paths }}
+          browser_marker: ${{ inputs.browser_marker }}
+          desktop_script: ${{ inputs.desktop_script }}
+          desktop_dependency_extras: ${{ inputs.desktop_dependency_extras }}
+          desktop_output_dir: ${{ inputs.desktop_output_dir }}
+          project_name: ${{ inputs.project_name }}
+          desktop_zip_template: ${{ inputs.desktop_zip_template }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path }}
+          allow_persistent_desktop_build: ${{ inputs.allow_persistent_desktop_build }}
+          artifact_prefix: ${{ inputs.artifact_prefix }}
+          project_directory: ${{ inputs.project_directory }}
+      - name: Upload aggregate report
+        id: upload
+        if: ${{ always() && !cancelled() && steps.aggregate.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          directory: ${{ steps.aggregate.outputs.diagnostics_dir }}
+          name: ${{ inputs.artifact_prefix }}-combined
+          source_commit: ${{ needs.plan.outputs.source_commit }}
+          retention_days: ${{ needs.plan.outputs.retention_days }}
+  gate:
+    name: Required Python quality gates
+    needs: [config, plan, quality, report]
+    if: ${{ always() }}
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    with:
+      required_stages: '["config","plan","quality","report"]'
+      stage_results: ${{ toJSON(needs) }}
