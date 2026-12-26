@@ -196,3 +196,7 @@ jobs:
 ### V1 shared CI infrastructure
 
 See [Phase 1A infrastructure](docs/architecture/phase-1a-infrastructure.md) for the hosted preflight, verified checkout, quality gate and diagnostic artifact action. Existing reusable workflows retain their legacy contract.
+
+### V1 shared .NET quality adapter
+
+See [Phase 1B .NET quality](docs/architecture/phase-1b-dotnet.md) for explicit project/solution builds, independent assembly coverage and CRAP quality gates, hosted smoke and failure diagnostic reports. Validate with the manual-only hosted test workflow before migrating consumers.

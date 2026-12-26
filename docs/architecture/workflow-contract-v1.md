@@ -64,3 +64,7 @@ Node tests use Node's built-in test runner and exact YAML parser version pinned 
 ## Phase 1A infrastructure implementation
 
 See [shared CI infrastructure](phase-1a-infrastructure.md) for the implemented preflight, checkout, runner matrix, gate and diagnostic artifact primitives. Stack adapters and live release identity remain subsequent phases.
+
+## Phase 1B .NET adapter
+
+See [shared .NET quality adapter](phase-1b-dotnet.md) for the implemented v1 .NET workflow and additive optional inputs. Existing legacy declarations are unchanged. Release identity and Python/Node adapter endpoints remain subsequent phases.
