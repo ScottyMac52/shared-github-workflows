@@ -46,10 +46,11 @@ async function main(){
     }
     const id=resolve(o,{validator:operation==='identify',requireRelease:operation==='preflight'&&o.candidate!=='true',candidate:operation==='preflight'&&o.candidate==='true'});
     if(operation==='preflight'){
-      assetNames({...o,release_version:id.version},o.next_operation==='package');
+      const names=assetNames({...o,release_version:id.version},o.next_operation==='package');
+      if(o.next_operation!=='package')assert(o.installer_name===names.installer,'Expected installer output mismatch');
       if(o.next_operation==='package'){
-        assert(o.artifact_name&&o.package_script&&o.installer_output_dir,'Package inputs missing');
-        relative(o.package_script);relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
+        assert(o.artifact_name&&o.package_script&&(o.installer_required==='false'||o.installer_output_dir),'Package inputs missing');
+        relative(o.package_script);if(o.installer_required!=='false')relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
       }
     }
     for(const [k,v] of Object.entries({commit:id.commit,source_object:id.object,version:id.version,tag:id.tag,release_eligible:id.eligible?'true':'false',kind:id.kind,windows_runner:JSON.stringify(id.runner)}))out(k,v);

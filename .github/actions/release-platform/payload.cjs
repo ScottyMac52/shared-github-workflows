@@ -17,17 +17,19 @@ function fileName(s){
   relative(s);assert(!s.includes('/')&&![metaName,manifestName].includes(s.toLowerCase()),'Invalid public asset name');return s;
 }
 function assetNames(o,packaging=false){
-  const installer=installerFilename(o.project_name,o.release_version);
-  if(o.installer_name)assertInstallerFilename(o.project_name,o.release_version,o.installer_name);
+  assert(o.installer_required===undefined||['true','false'].includes(o.installer_required),'Invalid installer policy');
+  const installer=o.installer_required==='false'?'':installerFilename(o.project_name,o.release_version);
+  if(o.installer_name)assert(installer&&assertInstallerFilename(o.project_name,o.release_version,o.installer_name),'Unexpected installer');
   const checksum=fileName(path.posix.basename(relative(o.checksum_manifest)));
   assert(!/\.exe$/i.test(checksum),'Invalid checksum name');
   const values=JSON.parse(packaging?o.non_installer_paths:o.non_installer_assets);
   assert(Array.isArray(values)&&values.length<=50,'Invalid asset allowlist');
   const assets=values.map(s=>fileName(packaging?path.posix.basename(relative(s)):s));
   assert(assets.every(n=>!/\.exe$/i.test(n)),'Other executable release assets forbidden; use portable ZIP');
-  const all=[installer,...assets,checksum];
+  const payload=[...(installer?[installer]:[]),...assets];assert(payload.length>0,'Empty release asset allowlist');
+  const all=[...payload,checksum];
   assert(new Set(all.map(n=>n.toLowerCase())).size===all.length,'Duplicate or colliding assets');
-  return {installer,checksum,assets:[installer,...assets].sort(),all:all.sort(),sources:values};
+  return {installer,checksum,assets:payload.sort(),all:all.sort(),sources:values};
 }
 function identity(o,id,names,state,attempt=process.env.GITHUB_RUN_ATTEMPT){
   return {schema:1,repository:process.env.GITHUB_REPOSITORY,runId:process.env.GITHUB_RUN_ID,attempt,
@@ -73,10 +75,12 @@ function build(o,id,root,dir){
   const names=assetNames({...o,release_version:id.version},true);
   hook(root,o.package_script,envFor(o,id,names,root,dir,'build-only'),'Package hook failed');
   exactFiles(dir,[]);
+  if(names.installer){
   const installerDir=safe(root,o.installer_output_dir,'dir');
   const installers=fs.readdirSync(installerDir,{withFileTypes:true}).filter(x=>/\.exe$/i.test(x.name));
   assert(installers.length===1&&installers[0].isFile()&&installers[0].name===names.installer,'Canonical installer missing or additional executable found');
   fs.copyFileSync(safe(installerDir,names.installer),path.join(dir,names.installer),fs.constants.COPYFILE_EXCL);
+  }
   for(const s of names.sources)fs.copyFileSync(safe(root,s),path.join(dir,path.posix.basename(s)),fs.constants.COPYFILE_EXCL);
   const text=checksumText(names.assets.map(n=>fileRecord(dir,n)));
   if(fs.existsSync(path.join(root,relative(o.checksum_manifest)))){
@@ -102,7 +106,7 @@ function signtool(){
 function sign(o,id,dir,certificate,password){
   requireGates(o,true);
   assert(['optional','required'].includes(o.signing_mode)&&o.signing_profile==='authenticode','Invalid signing policy');
-  const names=assetNames(o);const before=verifyPayload(dir,o,id,names,['accepted']);
+  const names=assetNames(o);assert(names.installer,'Signing requires canonical installer');const before=verifyPayload(dir,o,id,names,['accepted']);
   assert(Boolean(certificate)===Boolean(password),'Incomplete signing credentials');
   assert(certificate||o.signing_mode==='optional','Required signing credentials missing');
   let state='unsigned-authorized';

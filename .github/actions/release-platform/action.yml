@@ -209,6 +209,10 @@ inputs:
     description: signing password
     required: false
     default: ""
+  installer_required:
+    description: Build and publish a canonical setup executable
+    required: false
+    default: 'true'
 outputs:
   commit:
     description: commit

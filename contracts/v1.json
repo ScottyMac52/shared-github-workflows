@@ -670,6 +670,11 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "installer_required": {
+          "type": "boolean",
+          "required": false,
+          "default": true
         }
       },
       "outputs": [
@@ -807,6 +812,11 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        "installer_required": {
+          "type": "boolean",
+          "required": false,
+          "default": true
         }
       },
       "outputs": [
@@ -974,6 +984,11 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "installer_required": {
+          "type": "boolean",
+          "required": false,
+          "default": true
         }
       },
       "outputs": [
