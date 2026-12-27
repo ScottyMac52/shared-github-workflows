@@ -1,6 +1,6 @@
 'use strict';
 
-// Normative pure naming contract for the future provider packaging adapter.
+// Normative pure naming contract for the provider packaging adapter.
 // No I/O, process execution, GitHub credentials, or workflow side effects.
 function normalizeProjectName(projectName) {
   if (typeof projectName !== 'string') throw new TypeError('Project display name must be a string');

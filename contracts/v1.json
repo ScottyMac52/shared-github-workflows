@@ -619,6 +619,57 @@
           "type": "string",
           "required": true,
           "format": "json-non-installer-paths"
+        },
+        "version_policy": {
+          "type": "string",
+          "required": false,
+          "default": "numeric-3-or-4",
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "manifest_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "allow_manifest_release": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "allow_release_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 60,
+          "min": 1,
+          "max": 360
+        },
+        "app_project": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "installer_script": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "windows_compiler_path": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -734,6 +785,28 @@
             ],
             "output": "installer_name"
           }
+        },
+        "version_policy": {
+          "type": "string",
+          "required": false,
+          "default": "numeric-3-or-4",
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "manifest_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "allow_manifest_release": {
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       },
       "outputs": [
@@ -861,6 +934,46 @@
           "type": "string",
           "required": true,
           "format": "json-non-installer-paths"
+        },
+        "version_policy": {
+          "type": "string",
+          "required": false,
+          "default": "numeric-3-or-4",
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "allow_release_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 60,
+          "min": 1,
+          "max": 360
+        },
+        "app_project": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "installer_script": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "windows_compiler_path": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -955,6 +1068,28 @@
             "stage": "package",
             "output": "installer_name"
           }
+        },
+        "version_policy": {
+          "type": "string",
+          "required": false,
+          "default": "numeric-3-or-4",
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "manifest_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "allow_manifest_release": {
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       },
       "outputs": [

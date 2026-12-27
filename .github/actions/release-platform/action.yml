@@ -1,0 +1,237 @@
+name: Shared release platform
+description: Verified release identity, bounded packaging, acceptance, signing and draft publication
+inputs:
+  default_branch:
+    description: default branch
+    required: false
+    default: "main"
+  linux_runner:
+    description: linux runner
+    required: false
+    default: ""
+  windows_runner:
+    description: windows runner
+    required: false
+    default: ""
+  pr_runner_policy:
+    description: pr runner policy
+    required: false
+    default: "all-hosted"
+  version_policy:
+    description: version policy
+    required: false
+    default: "numeric-3-or-4"
+  manifest_path:
+    description: manifest path
+    required: false
+    default: ""
+  version_validation_script:
+    description: version validation script
+    required: false
+    default: ""
+  allow_manifest_release:
+    description: allow manifest release
+    required: false
+    default: "false"
+  source_commit:
+    description: source commit
+    required: false
+    default: ""
+  release_version:
+    description: release version
+    required: false
+    default: ""
+  release_tag:
+    description: release tag
+    required: false
+    default: ""
+  quality_result:
+    description: quality result
+    required: false
+    default: ""
+  package_profile:
+    description: package profile
+    required: false
+    default: ""
+  package_script:
+    description: package script
+    required: false
+    default: ""
+  acceptance_script:
+    description: acceptance script
+    required: false
+    default: ""
+  artifact_name:
+    description: artifact name
+    required: false
+    default: ""
+  checksum_manifest:
+    description: checksum manifest
+    required: false
+    default: ""
+  retention_days:
+    description: retention days
+    required: false
+    default: "0"
+  project_name:
+    description: project name
+    required: false
+    default: ""
+  installer_output_dir:
+    description: installer output dir
+    required: false
+    default: ""
+  non_installer_paths:
+    description: non installer paths
+    required: false
+    default: ""
+  allow_release_runners:
+    description: allow release runners
+    required: false
+    default: "false"
+  timeout_minutes:
+    description: timeout minutes
+    required: false
+    default: "60"
+  app_project:
+    description: app project
+    required: false
+    default: ""
+  installer_script:
+    description: installer script
+    required: false
+    default: ""
+  windows_compiler_path:
+    description: windows compiler path
+    required: false
+    default: ""
+  version_manifest:
+    description: version manifest
+    required: false
+    default: ""
+  package_result:
+    description: package result
+    required: false
+    default: ""
+  artifact_id:
+    description: artifact id
+    required: false
+    default: ""
+  artifact_digest:
+    description: artifact digest
+    required: false
+    default: ""
+  signing_mode:
+    description: signing mode
+    required: false
+    default: "disabled"
+  signing_profile:
+    description: signing profile
+    required: false
+    default: "authenticode"
+  non_installer_assets:
+    description: non installer assets
+    required: false
+    default: ""
+  installer_name:
+    description: installer name
+    required: false
+    default: ""
+  release_name:
+    description: release name
+    required: false
+    default: ""
+  notes_path:
+    description: notes path
+    required: false
+    default: ""
+  allow_owned_draft_resume:
+    description: allow owned draft resume
+    required: false
+    default: "false"
+  sign_result:
+    description: sign result
+    required: false
+    default: ""
+  operation:
+    description: operation
+    required: false
+    default: "identify"
+  next_operation:
+    description: next operation
+    required: false
+    default: ""
+  candidate:
+    description: candidate
+    required: false
+    default: "false"
+  token:
+    description: token
+    required: false
+    default: ""
+  windows_runner_default:
+    description: windows runner default
+    required: false
+    default: ""
+  runner_environment:
+    description: runner environment
+    required: false
+    default: ""
+  source_path:
+    description: source path
+    required: false
+    default: ""
+  resolved_commit:
+    description: resolved commit
+    required: false
+    default: ""
+  resolved_object:
+    description: resolved object
+    required: false
+    default: ""
+  resolved_version:
+    description: resolved version
+    required: false
+    default: ""
+  resolved_tag:
+    description: resolved tag
+    required: false
+    default: ""
+  resolved_kind:
+    description: resolved kind
+    required: false
+    default: ""
+  signing_certificate:
+    description: signing certificate
+    required: false
+    default: ""
+  signing_password:
+    description: signing password
+    required: false
+    default: ""
+outputs:
+  commit:
+    description: commit
+  source_object:
+    description: source object
+  version:
+    description: version
+  tag:
+    description: tag
+  release_eligible:
+    description: release eligible
+  kind:
+    description: kind
+  windows_runner:
+    description: windows runner
+  artifact_directory:
+    description: artifact directory
+  installer_name:
+    description: installer name
+  release_url:
+    description: release url
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()
