@@ -69,6 +69,10 @@ inputs:
     description: acceptance script
     required: false
     default: ""
+  acceptance_evidence_path:
+    description: Optional repository-relative JSON receipt written only after hosted acceptance
+    required: false
+    default: ""
   artifact_name:
     description: artifact name
     required: false
