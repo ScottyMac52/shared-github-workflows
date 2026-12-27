@@ -112,3 +112,20 @@ test('packaging provisions an explicit optional SDK on the build runner only',()
   const v=load('.github/workflows/validate-v1-release.yml');
   assert.equal(v.jobs.candidate.with.dotnet_version,'10.0.x');
 });
+
+
+test('candidate build runner opt-in is explicit and never moves hosted acceptance',()=>{
+  const c=load('.github/workflows/v1-package-candidate.yml'),core=load('.github/workflows/v1-package-core.yml');
+  assert.equal(c.on.workflow_call.inputs.allow_trusted_candidate_runners.default,false);
+  assert.equal(core.on.workflow_call.inputs.allow_trusted_candidate_runners.default,false);
+  assert.equal(c.jobs.package.with.allow_trusted_candidate_runners,e('inputs.allow_trusted_candidate_runners'));
+  for(const [job,id] of [['preflight','verify'],['build','build'],['accept','accept']]){
+    assert.equal(core.jobs[job].steps.find(s=>s.id===id).with.allow_trusted_candidate_runners,e('inputs.allow_trusted_candidate_runners'));
+  }
+  assert.equal(core.jobs.accept['runs-on'],'windows-latest');
+  assert.equal(core.jobs.build['runs-on'],e('fromJSON(needs.preflight.outputs.windows_runner)'));
+  const w=load('.github/workflows/validate-v1-release.yml');
+  assert.equal(w.jobs.candidate.with.allow_trusted_candidate_runners,false);
+  const release=load('.github/workflows/v1-package-windows.yml');
+  assert.ok(!release.on.workflow_call.inputs.allow_trusted_candidate_runners);
+});
