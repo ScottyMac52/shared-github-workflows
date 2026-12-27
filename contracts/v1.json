@@ -499,6 +499,58 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "project_directory": {
+          "type": "string",
+          "required": false,
+          "default": ".",
+          "format": "nonempty"
+        },
+        "coverage_source_paths": {
+          "type": "string",
+          "required": false,
+          "default": "[\"src\"]",
+          "format": "json-paths"
+        },
+        "npm_install_scripts": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "npm_test_report_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "npm_coverage_report_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "allow_live_smoke": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "allow_release_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 15,
+          "min": 1,
+          "max": 360
+        },
+        "artifact_prefix": {
+          "type": "string",
+          "required": false,
+          "default": "node-ci",
+          "format": "nonempty"
         }
       },
       "outputs": [

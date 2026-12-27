@@ -1,0 +1,114 @@
+name: Node.js quality adapter
+description: Fixed profiles and verified diagnostics for shared Node.js CI
+inputs:
+  source_commit:
+    description: source commit
+    required: true
+  default_branch:
+    description: default branch
+    required: false
+    default: "main"
+  node_version:
+    description: node version
+    required: false
+    default: "22"
+  install_mode:
+    description: install mode
+    required: false
+    default: "none"
+  test_profile:
+    description: test profile
+    required: false
+    default: "node-test"
+  live_smoke_script:
+    description: live smoke script
+    required: false
+    default: ""
+  coverage_required:
+    description: coverage required
+    required: false
+    default: "false"
+  line_threshold:
+    description: line threshold
+    required: false
+    default: "80"
+  branch_threshold:
+    description: branch threshold
+    required: false
+    default: "80"
+  project_directory:
+    description: project directory
+    required: false
+    default: "."
+  coverage_source_paths:
+    description: coverage source paths
+    required: false
+    default: "[\"src\"]"
+  npm_install_scripts:
+    description: npm install scripts
+    required: false
+    default: "false"
+  npm_test_report_path:
+    description: npm test report path
+    required: false
+    default: ""
+  npm_coverage_report_path:
+    description: npm coverage report path
+    required: false
+    default: ""
+  allow_live_smoke:
+    description: allow live smoke
+    required: false
+    default: "false"
+  allow_release_runners:
+    description: allow release runners
+    required: false
+    default: "false"
+  artifact_prefix:
+    description: artifact prefix
+    required: false
+    default: "node-ci"
+  operation:
+    description: operation
+    required: false
+    default: "validate"
+  stage:
+    description: stage
+    required: false
+    default: ""
+  source_path:
+    description: source path
+    required: false
+    default: ""
+  python_path:
+    description: python path
+    required: false
+    default: ""
+  runner_environment:
+    description: runner environment
+    required: false
+    default: ""
+  trusted_runner:
+    description: trusted runner
+    required: false
+    default: "false"
+  tag_candidate:
+    description: tag candidate
+    required: false
+    default: "false"
+  runner_name:
+    description: runner name
+    required: false
+    default: ""
+  required_stages:
+    description: required stages
+    required: false
+    default: "[]"
+outputs:
+  diagnostics_dir:
+    description: Workspace-relative verified diagnostic directory
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()
