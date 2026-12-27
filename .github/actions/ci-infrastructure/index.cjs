@@ -38,9 +38,9 @@ function main(){
   }
   const p=plan(identity,v,{os:input('os_matrix'),prPolicy:input('pr_runner_policy'),
     linuxRunner:input('linux_runner')||input('linux_runner_default'),windowsRunner:input('windows_runner')||input('windows_runner_default'),
-    hostedSmoke:bool('hosted_smoke'),allowReleaseRunners:bool('allow_release_runners'),timeout:num('timeout_minutes'),retention:num('retention_days')});
+    interactiveWindowsRunner:input('interactive_windows_runner'),hostedSmoke:bool('hosted_smoke'),allowReleaseRunners:bool('allow_release_runners'),timeout:num('timeout_minutes'),retention:num('retention_days')});
   for(const [k,val] of Object.entries({matrix:p.matrix,required_stages:p.requiredStages,timeout_minutes:p.timeout,retention_days:p.retention,
-    concurrency:p.concurrency,cancel_in_progress:p.cancelInProgress,source_commit:p.commit,source_object:v.object,tag_candidate:p.tagCandidate,trusted_runner:p.trustedRunner})) output(k,val);
+    concurrency:p.concurrency,cancel_in_progress:p.cancelInProgress,source_commit:p.commit,source_object:v.object,tag_candidate:p.tagCandidate,trusted_runner:p.trustedRunner,smoke_runner:JSON.stringify(p.smokeRunner)})) output(k,val);
 }
 try{main();}catch(e){console.error('Infrastructure validation failed: '+String(e.message).replace(/[\r\n]/g,' '));process.exitCode=1;}
 

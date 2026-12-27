@@ -24,7 +24,7 @@ runs:
   using: composite
   steps:
     - id: prepare
-      uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+      uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@98183c69cef2ae48475edf3f4203a2367e52bd25
       with:
         operation: artifact
         artifact_directory: ${{ inputs.directory }}
