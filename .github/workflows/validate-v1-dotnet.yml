@@ -58,10 +58,41 @@ jobs:
       timeout_minutes: 20
       artifact_prefix: v1-dotnet-fixture
       allow_release_runners: false
-      publish_legacy_coverage_artifact: true
+      publish_legacy_coverage_artifact: false
+  single-stage:
+    name: Disposable .NET single-stage (${{ matrix.os }})
+    needs: provider-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, windows]
+    uses: ./.github/workflows/v1-dotnet-ci.yml
+    with:
+      source_commit: ${{ github.sha }}
+      default_branch: main
+      linux_runner: '["ubuntu-latest"]'
+      windows_runner: '["windows-latest"]'
+      pr_runner_policy: all-hosted
+      dotnet_version: 10.0.x
+      test_projects: '["tests/dotnet-fixture/Tests/DotnetFixture.Tests.csproj"]'
+      build_projects: '["tests/dotnet-fixture/Library/DotnetFixture.csproj"]'
+      coverage_include: '[DotnetFixture]*'
+      linux_tests: ${{ matrix.os == 'linux' }}
+      windows_tests: ${{ matrix.os == 'windows' }}
+      coverage_os: ${{ matrix.os }}
+      coverage_required: true
+      verify_format: false
+      line_threshold: 80
+      branch_threshold: 80
+      crap_ceiling: 50
+      retention_days: 3
+      timeout_minutes: 20
+      artifact_prefix: v1-dotnet-single-${{ matrix.os }}
+      allow_release_runners: false
+      publish_legacy_coverage_artifact: ${{ matrix.os == 'linux' }}
   verify-legacy-coverage:
     name: Verify legacy raw coverage artifact contract
-    needs: integration
+    needs: single-stage
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
