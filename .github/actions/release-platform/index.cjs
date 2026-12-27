@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {assert,sha}=require('../ci-infrastructure/policy.cjs');
-const {resolve,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
+const {resolve,eventIdentity,trustedCandidateRunner,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
 const {build,accept,sign,extract,validateArtifact,assetNames,acceptanceEvidence}=require('./payload.cjs');
 const {publish,client,signStates}=require('./publish.cjs');
 const env=process.env;
@@ -27,7 +27,7 @@ function root(){
   assert(path.dirname(p)===w&&/^shared-ci-[A-Za-z0-9]+$/.test(path.basename(p))&&fs.realpathSync(p)===p,'Expected verified detached checkout');return p;
 }
 function config(){
-  for(const k of ['allow_manifest_release','allow_release_runners','allow_owned_draft_resume','candidate','skip_published_manifest','generate_release_notes'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
+  for(const k of ['allow_manifest_release','allow_release_runners','allow_trusted_candidate_runners','allow_owned_draft_resume','candidate','skip_published_manifest','generate_release_notes'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
   assert(o.generate_release_notes!=='true'||!o.notes_path,'Generated notes cannot be combined with a notes file');
   if(o.artifact_name)assert(/^[A-Za-z0-9][A-Za-z0-9_-]{0,64}$/.test(o.artifact_name),'Unsafe artifact name');
   assert(['require-match','tag-authoritative'].includes(o.tag_manifest_policy),'Invalid tag manifest policy');
@@ -64,7 +64,12 @@ async function main(){
   const id=idFromInputs();
   const options={...o,release_version:id.version,release_tag:id.tag};
   if(operation==='build'){
-    assert(o.runner_environment==='github-hosted'||(o.runner_environment==='self-hosted'&&id.eligible&&o.allow_release_runners==='true'),'Unapproved package runner');
+    let trustedCandidate=false;
+    if(o.runner_environment==='self-hosted'&&!id.eligible&&o.candidate==='true'&&o.allow_trusted_candidate_runners==='true'){
+      const {identity}=eventIdentity(o.default_branch);
+      trustedCandidate=trustedCandidateRunner(identity,true,true)&&identity.expected===id.commit;
+    }
+    assert(o.runner_environment==='github-hosted'||(o.runner_environment==='self-hosted'&&((id.eligible&&o.allow_release_runners==='true')||trustedCandidate)),'Unapproved package runner');
     const target=dir(),installer=build(options,id,root(),target);
     out('artifact_directory',path.basename(target));out('installer_name',installer);return;
   }
