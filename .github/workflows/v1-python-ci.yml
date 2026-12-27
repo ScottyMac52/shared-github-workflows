@@ -223,7 +223,7 @@ jobs:
       - name: Verify and provision portable Windows Python
         if: ${{ runner.os == 'Windows' }}
         id: portable
-        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@cc9d19e72833d9bd6a2ec37677a18db5ec93979f
         with:
           version: ${{ inputs.python_windows_version }}
       - name: Execute fixed Python quality profile
