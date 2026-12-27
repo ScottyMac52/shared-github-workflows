@@ -1,0 +1,224 @@
+name: V1 gated service deployment
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        required: false
+        default: "main"
+      linux_runner:
+        type: string
+        required: false
+        default: ""
+      windows_runner:
+        type: string
+        required: false
+        default: ""
+      pr_runner_policy:
+        type: string
+        required: false
+        default: "all-hosted"
+      source_commit:
+        type: string
+        required: true
+      release_version:
+        type: string
+        required: true
+      release_tag:
+        type: string
+        required: true
+      quality_result:
+        type: string
+        required: true
+      targets:
+        type: string
+        required: true
+      deploy_script:
+        type: string
+        required: true
+      health_script:
+        type: string
+        required: false
+        default: ""
+      rollback_script:
+        type: string
+        required: false
+        default: ""
+      retention_days:
+        type: number
+        required: false
+        default: 0
+      quality_artifact_id:
+        type: string
+        required: true
+      allow_deployment:
+        type: boolean
+        required: false
+        default: false
+      version_policy:
+        type: string
+        required: false
+        default: "repo-semver"
+      quality_stages:
+        type: string
+        required: false
+        default: "[\"linux\",\"windows\"]"
+      transaction_mode:
+        type: string
+        required: false
+        default: "integrated"
+      node_version:
+        type: string
+        required: false
+        default: "22"
+      deployment_config:
+        type: string
+        required: false
+        default: "{}"
+      timeout_minutes:
+        type: number
+        required: false
+        default: 20
+      hook_timeout_seconds:
+        type: number
+        required: false
+        default: 180
+      artifact_prefix:
+        type: string
+        required: false
+        default: "service-deploy"
+    outputs:
+      target_results_artifact_id:
+        description: Immutable aggregate deployment diagnostics artifact ID
+        value: ${{ jobs.report.outputs.target_results_artifact_id }}
+permissions:
+  contents: read
+concurrency:
+  group: shared-v1-service-deployment-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  preflight:
+    name: Verify tag, authorization and complete quality matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      source_commit: ${{ steps.plan.outputs.source_commit }}
+      source_object: ${{ steps.plan.outputs.source_object }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      required_targets: ${{ steps.plan.outputs.required_targets }}
+    steps:
+      - id: plan
+        uses: ScottyMac52/shared-github-workflows/.github/actions/service-deployment@4ebbb9cb785702b6bdccadae0168528e7291575b
+        with:
+          operation: plan
+          runner_environment: ${{ runner.environment }}
+          token: ${{ github.token }}
+          linux_runner_default: ${{ vars.LINUX_RUNNER }}
+          windows_runner_default: ${{ vars.WINDOWS_RUNNER }}
+          configuration: ${{ toJSON(inputs) }}
+      - name: Download exact quality aggregate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.quality_artifact_id }}
+          path: deploy-quality
+          digest-mismatch: error
+      - id: proof
+        uses: ScottyMac52/shared-github-workflows/.github/actions/service-deployment@4ebbb9cb785702b6bdccadae0168528e7291575b
+        with:
+          operation: quality
+          runner_environment: ${{ runner.environment }}
+          source_object: ${{ steps.plan.outputs.source_object }}
+          configuration: ${{ toJSON(inputs) }}
+  deploy:
+    name: Deploy service (${{ matrix.target }})
+    needs: [preflight]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.preflight.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    steps:
+      - id: guard
+        uses: ScottyMac52/shared-github-workflows/.github/actions/service-deployment@4ebbb9cb785702b6bdccadae0168528e7291575b
+        with:
+          operation: target-guard
+          runner_environment: ${{ runner.environment }}
+          target: ${{ matrix.target }}
+          runner_os: ${{ runner.os }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+          configuration: ${{ toJSON(inputs) }}
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          source_commit: ${{ needs.preflight.outputs.source_commit }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+      - name: Set up project Node runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ inputs.node_version }}
+          package-manager-cache: false
+      - id: transaction
+        uses: ScottyMac52/shared-github-workflows/.github/actions/service-deployment@4ebbb9cb785702b6bdccadae0168528e7291575b
+        with:
+          operation: deploy
+          runner_environment: ${{ runner.environment }}
+          target: ${{ matrix.target }}
+          runner_os: ${{ runner.os }}
+          runner_name: ${{ runner.name }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+          source_path: ${{ steps.source.outputs.source_path }}
+          token: ${{ github.token }}
+          configuration: ${{ toJSON(inputs) }}
+      - id: upload
+        if: ${{ always() && !cancelled() && steps.transaction.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          directory: ${{ steps.transaction.outputs.diagnostics_dir }}
+          name: ${{ inputs.artifact_prefix }}-target-${{ matrix.target }}
+          source_commit: ${{ needs.preflight.outputs.source_commit }}
+          retention_days: ${{ inputs.retention_days }}
+  report:
+    name: Collect deployment target results
+    needs: [preflight, deploy]
+    if: ${{ always() && !cancelled() && needs.preflight.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      target_results_artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - name: Download available target diagnostics
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: ${{ inputs.artifact_prefix }}-target-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deploy-results
+          digest-mismatch: error
+          merge-multiple: false
+      - id: aggregate
+        if: ${{ always() && !cancelled() }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/service-deployment@4ebbb9cb785702b6bdccadae0168528e7291575b
+        with:
+          operation: aggregate
+          runner_environment: ${{ runner.environment }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+          configuration: ${{ toJSON(inputs) }}
+      - id: upload
+        if: ${{ always() && !cancelled() && steps.aggregate.outputs.diagnostics_dir != '' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          directory: ${{ steps.aggregate.outputs.diagnostics_dir }}
+          name: ${{ inputs.artifact_prefix }}-combined
+          source_commit: ${{ needs.preflight.outputs.source_commit }}
+          retention_days: ${{ inputs.retention_days }}
+  gate:
+    name: Required service deployment gates
+    needs: [preflight, deploy, report]
+    if: ${{ always() }}
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    with:
+      required_stages: '["preflight","deploy","report"]'
+      stage_results: ${{ toJSON(needs) }}
