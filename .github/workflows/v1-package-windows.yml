@@ -33,6 +33,11 @@ on:
       package_profile:
         type: string
         required: true
+      dotnet_version:
+        description: Optional .NET SDK version for Windows dotnet-inno packaging
+        type: string
+        required: false
+        default: ""
       package_script:
         type: string
         required: true
@@ -131,6 +136,7 @@ jobs:
       release_tag: ${{ inputs.release_tag }}
       quality_result: ${{ inputs.quality_result }}
       package_profile: ${{ inputs.package_profile }}
+      dotnet_version: ${{ inputs.dotnet_version }}
       package_script: ${{ inputs.package_script }}
       acceptance_script: ${{ inputs.acceptance_script }}
       acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
