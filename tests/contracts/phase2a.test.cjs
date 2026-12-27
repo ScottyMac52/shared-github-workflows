@@ -48,3 +48,15 @@ test('published manifest no-op is default-off and exposed only in hosted read-on
   assert.equal(w.jobs.identity.outputs.already_published,e('steps.identity.outputs.already_published'));
   assert.equal(w.on.workflow_call.outputs.already_published.value,e('jobs.identity.outputs.already_published'));
 });
+
+test('generated release notes are opt-in and wired through preflight and publisher',()=>{
+  const w=load('.github/workflows/v1-publish-artifacts.yml');
+  assert.equal(w.on.workflow_call.inputs.generate_release_notes.default,false);
+  for(const [job,id] of [['preflight','verify'],['publish','publish']]){
+    const step=w.jobs[job].steps.find(s=>s.id===id);
+    assert.equal(step.with.generate_release_notes,e('inputs.generate_release_notes'));
+    assert.equal(step.with.notes_path,e('inputs.notes_path'));
+  }
+  assert.deepEqual(w.jobs.preflight.permissions,{contents:'read'});
+  assert.deepEqual(w.jobs.publish.permissions,{contents:'write'});
+});
