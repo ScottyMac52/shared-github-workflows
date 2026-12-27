@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {assert,sha}=require('../ci-infrastructure/policy.cjs');
-const {resolve,requireGates,version,safe,relative}=require('./identity.cjs');
+const {resolve,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
 const {build,accept,sign,extract,validateArtifact,assetNames}=require('./payload.cjs');
 const {publish,client,signStates}=require('./publish.cjs');
 const env=process.env;
@@ -27,7 +27,7 @@ function root(){
   assert(path.dirname(p)===w&&/^shared-ci-[A-Za-z0-9]+$/.test(path.basename(p))&&fs.realpathSync(p)===p,'Expected verified detached checkout');return p;
 }
 function config(){
-  for(const k of ['allow_manifest_release','allow_release_runners','allow_owned_draft_resume','candidate'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
+  for(const k of ['allow_manifest_release','allow_release_runners','allow_owned_draft_resume','candidate','skip_published_manifest'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
   if(o.artifact_name)assert(/^[A-Za-z0-9][A-Za-z0-9_-]{0,64}$/.test(o.artifact_name),'Unsafe artifact name');
   if(o.version_manifest)o.manifest_path=o.version_manifest;
 }
@@ -53,7 +53,9 @@ async function main(){
         relative(o.package_script);if(o.installer_required!=='false')relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
       }
     }
-    for(const [k,v] of Object.entries({commit:id.commit,source_object:id.object,version:id.version,tag:id.tag,release_eligible:id.eligible?'true':'false',kind:id.kind,windows_runner:JSON.stringify(id.runner)}))out(k,v);
+    const alreadyPublished=operation==='identify'&&await publishedManifestNoop(id,o.skip_published_manifest==='true',p=>client(env.GITHUB_REPOSITORY,o.token).list(p));
+    if(alreadyPublished)console.log('Manifest version already published; no release or historical assets will be changed.');
+    for(const [k,v] of Object.entries({commit:id.commit,source_object:id.object,version:id.version,tag:id.tag,release_eligible:id.eligible&&!alreadyPublished?'true':'false',already_published:alreadyPublished?'true':'false',kind:id.kind,windows_runner:JSON.stringify(id.runner)}))out(k,v);
     return;
   }
   const id=idFromInputs();
