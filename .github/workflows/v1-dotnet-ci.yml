@@ -14,6 +14,10 @@ on:
         type: string
         required: false
         default: ""
+      trusted_pr_actors:
+        description: JSON map of explicitly authorized PR logins to GitHub user IDs
+        type: string
+        default: '{}'
       pr_runner_policy:
         type: string
         required: false
@@ -158,12 +162,13 @@ jobs:
           exit 1
   plan:
     needs: config
-    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@afbf147d0ec45f28520e020d5c054ce6d251cd6e
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@67dc6abea875361eef838b2e994986fdac899d71
     with:
       default_branch: ${{ inputs.default_branch }}
       linux_runner: ${{ inputs.linux_runner }}
       windows_runner: ${{ inputs.windows_runner }}
       pr_runner_policy: ${{ inputs.pr_runner_policy }}
+      trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
       os_matrix: ${{ inputs.linux_tests && inputs.windows_tests && 'both' || inputs.linux_tests && 'linux' || 'windows' }}
       hosted_smoke: ${{ inputs.presentation_project != '' || inputs.smoke_script != '' }}
       allow_release_runners: ${{ inputs.allow_release_runners }}
