@@ -93,3 +93,54 @@ test('post-acceptance evidence is explicit, default-off and verified in the host
   assert.equal(w.jobs['verify-candidate'].steps[0].with['artifact-ids'],e('needs.candidate.outputs.artifact_id'));
   assert.equal(w.jobs['verify-candidate'].steps[0].with['digest-mismatch'],'error');
 });
+
+
+test('packaging provisions an explicit optional SDK on the build runner only',()=>{
+  for(const n of ['v1-package-windows.yml','v1-package-candidate.yml','v1-package-core.yml']){
+    const w=load('.github/workflows/'+n);
+    assert.equal(w.on.workflow_call.inputs.dotnet_version.default,'');
+    if(n!=='v1-package-core.yml')assert.equal(w.jobs.package.with.dotnet_version,e('inputs.dotnet_version'));
+    else {
+      const step=w.jobs.build.steps.find(s=>s.uses?.startsWith('actions/setup-dotnet@'));
+      assert.equal(step.with['dotnet-version'],e('inputs.dotnet_version'));
+      assert.equal(step.if,e("inputs.package_profile == 'dotnet-inno' && inputs.dotnet_version != ''"));
+      assert.equal(step.env.DOTNET_INSTALL_DIR,e('runner.temp')+'/dotnet');
+      assert.ok(w.jobs.build.steps.indexOf(step)<w.jobs.build.steps.findIndex(s=>s.id==='build'));
+      assert.ok(!w.jobs.accept.steps.some(s=>s.uses?.startsWith('actions/setup-dotnet@')));
+    }
+  }
+  const v=load('.github/workflows/validate-v1-release.yml');
+  assert.equal(v.jobs.candidate.with.dotnet_version,'10.0.x');
+});
+
+
+test('candidate build runner opt-in is explicit and never moves hosted acceptance',()=>{
+  const c=load('.github/workflows/v1-package-candidate.yml'),core=load('.github/workflows/v1-package-core.yml');
+  assert.equal(c.on.workflow_call.inputs.allow_trusted_candidate_runners.default,false);
+  assert.equal(core.on.workflow_call.inputs.allow_trusted_candidate_runners.default,false);
+  assert.equal(c.jobs.package.with.allow_trusted_candidate_runners,e('inputs.allow_trusted_candidate_runners'));
+  for(const [job,id] of [['preflight','verify'],['build','build'],['accept','accept']]){
+    assert.equal(core.jobs[job].steps.find(s=>s.id===id).with.allow_trusted_candidate_runners,e('inputs.allow_trusted_candidate_runners'));
+  }
+  assert.equal(core.jobs.accept['runs-on'],'windows-latest');
+  assert.equal(core.jobs.build['runs-on'],e('fromJSON(needs.preflight.outputs.windows_runner)'));
+  const w=load('.github/workflows/validate-v1-release.yml');
+  assert.equal(w.jobs.candidate.with.allow_trusted_candidate_runners,false);
+  const release=load('.github/workflows/v1-package-windows.yml');
+  assert.ok(!release.on.workflow_call.inputs.allow_trusted_candidate_runners);
+});
+
+
+test('failure diagnostics are opt-in and isolated from the accepted release payload',()=>{
+  for(const n of ['v1-package-candidate.yml','v1-package-windows.yml','v1-package-core.yml']){
+    const w=load('.github/workflows/'+n);
+    for(const k of ['acceptance_diagnostics_path','acceptance_diagnostics_name'])assert.equal(w.on.workflow_call.inputs[k].default,'');
+    if(n!=='v1-package-core.yml')assert.equal(w.jobs.package.with.acceptance_diagnostics_path,e('inputs.acceptance_diagnostics_path'));
+    else{
+      const step=w.jobs.accept.steps.find(s=>s.name==='Upload hosted acceptance failure diagnostics');
+      assert.equal(step.if,e("failure() && steps.accept.outputs.diagnostics_directory != ''"));
+      assert.equal(step.with.path,e('steps.accept.outputs.diagnostics_directory'));
+      assert.ok(w.jobs.accept.steps.indexOf(step)<w.jobs.accept.steps.findIndex(s=>s.id==='upload'));
+    }
+  }
+});

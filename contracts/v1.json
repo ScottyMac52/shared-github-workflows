@@ -141,7 +141,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -658,7 +661,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -704,6 +710,22 @@
           "type": "boolean",
           "required": false,
           "default": true
+        },
+        "dotnet_version": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "acceptance_diagnostics_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "acceptance_diagnostics_name": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -840,7 +862,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -1104,6 +1129,27 @@
           "type": "boolean",
           "required": false,
           "default": true
+        },
+        "dotnet_version": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "allow_trusted_candidate_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "acceptance_diagnostics_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "acceptance_diagnostics_name": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -1214,7 +1260,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",

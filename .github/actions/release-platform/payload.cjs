@@ -173,4 +173,35 @@ function extract(raw,dir,artifactId,digest){
   const r=spawnSync(process.platform==='win32'?'python':'python3',['-I',path.join(__dirname,'extract.py'),archive,dir],{env:childEnv(),stdio:'inherit',windowsHide:true});
   assert(!r.error&&r.status===0,'Secure payload extraction failed');
 }
-module.exports={hash,fileRecord,assetNames,acceptanceEvidence,identity,checksumText,verifyChecksums,verifyPayload,build,accept,sign,extract,validateArtifact,metaName,manifestName};
+// Copy only bounded, regular diagnostics from the verified detached checkout;
+// never publish them as release payload or follow links/junctions.
+function copyFailureDiagnostics(root,source,dest){
+  relative(source);
+  let dir;
+  try{dir=safe(root,source,'dir');}catch(e){if(e.code==='ENOENT')return false;throw e;}
+  let bytes=0,count=0;const selected=[];
+  function visit(folder,prefix,depth){
+    assert(depth<=12,'Diagnostics directory nesting limit');
+    for(const entry of fs.readdirSync(folder,{withFileTypes:true})){
+      const name=prefix?prefix+'/'+entry.name:entry.name;
+      relative(name);
+      const file=path.join(folder,entry.name),st=fs.lstatSync(file);
+      assert(++count<=1000&&!st.isSymbolicLink(),'Unsafe or excessive diagnostics entries');
+      if(st.isDirectory())visit(file,name,depth+1);
+      else{
+        assert(st.isFile(),'Diagnostics must be regular files');
+        bytes+=st.size;assert(bytes<=100*1024*1024,'Diagnostics size limit');
+        selected.push({name,file});
+      }
+    }
+  }
+  visit(dir,'',0);if(!selected.length)return false;
+  fs.mkdirSync(dest);
+  for(const {name,file} of selected){
+    const src=safe(dir,name),target=path.join(dest,name);
+    assert(src===file,'Diagnostics source changed');
+    fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target,fs.constants.COPYFILE_EXCL);
+  }
+  return true;
+}
+module.exports={copyFailureDiagnostics,hash,fileRecord,assetNames,acceptanceEvidence,identity,checksumText,verifyChecksums,verifyPayload,build,accept,sign,extract,validateArtifact,metaName,manifestName};

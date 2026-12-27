@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
-const {version,selectReleaseVersion,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
-const {assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
+const {version,selectReleaseVersion,releaseDecision,trustedCandidateRunner,packageRunner,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
+const {copyFailureDiagnostics,assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
 const id={commit:'a'.repeat(40),object:'b'.repeat(40),version:'1.1.0.0',tag:'v1.1.0.0',eligible:true,kind:'tag'};
@@ -202,4 +202,47 @@ test('acceptance evidence cannot legitimize mutation of the tested payload',t=>{
   evidenceHook(repo,"fs.writeFileSync(p.join(process.env.CI_PAYLOAD_DIR,'app.zip'),'tampered');");
   assert.throws(()=>accept(acceptanceOptions,id,repo,dir),/manifest file\/digest mismatch/);
   assert.ok(!fs.existsSync(path.join(dir,'TEST-EVIDENCE.json')));
+});
+
+
+test('candidate routing permits only opt-in verified trusted default-branch builds',()=>{
+  const {identify}=require(root+'/.github/actions/ci-infrastructure/policy.cjs');
+  const commit='a'.repeat(40),repo='example/test',branch='main';
+  const base={repository:repo,ref:'refs/heads/main',sha:commit,actor:'maintainer',triggeringActor:'maintainer',eventName:'workflow_dispatch',event:{repository:{full_name:repo,default_branch:branch,private:false},sender:{login:'maintainer',type:'User'}}};
+  const identified=ctx=>({...identify(ctx,branch),eventName:ctx.eventName});
+  const trusted=identified(base),runner=['self-hosted','Windows','X64'];
+  const opted={candidate:true,allowCandidate:true,allowRelease:false};
+  assert.equal(trustedCandidateRunner(trusted,true,true),true);
+  assert.deepEqual(packageRunner(trusted,runner,opted),runner);
+  assert.equal(packageRunner(trusted,runner,{...opted,allowCandidate:false}),'windows-latest');
+  assert.throws(()=>packageRunner(trusted,'windows-latest',opted),/configured self-hosted/);
+  const push=identified({...base,eventName:'push',event:{...base.event,ref:base.ref,after:commit,deleted:false,forced:false}});
+  assert.deepEqual(packageRunner(push,runner,opted),runner);
+  const cases=[
+    identified({...base,ref:'refs/heads/feature'}),
+    identified({...base,actor:'dependabot[bot]'}),
+    identified({...base,triggeringActor:'github-actions[bot]'}),
+    identified({...base,event:{...base.event,sender:{login:'ci',type:'Bot'}}}),
+    identified({...base,eventName:'push',event:{...base.event,ref:base.ref,after:commit,deleted:false,forced:true}}),
+    {kind:'pr',trusted:true,ref:'refs/pull/1/merge',defaultBranch:branch,eventName:'pull_request'},
+    {kind:'tag',trusted:true,ref:'refs/tags/v1.2.3',defaultBranch:branch,eventName:'push'}
+  ];
+  for(const i of cases)assert.equal(packageRunner(i,runner,opted),'windows-latest');
+  assert.equal(packageRunner(trusted,runner,{...opted,candidate:false}),'windows-latest');
+  assert.deepEqual(packageRunner(trusted,runner,{...opted,candidate:false,allowRelease:true}),runner);
+});
+
+
+test('acceptance failure diagnostics copy only bounded regular checkout files',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'acceptance-diagnostics-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const source=path.join(dir,'source');fs.mkdirSync(source);
+  const dest=path.join(dir,'target'),diagnostics=path.join(source,'diagnostics');fs.mkdirSync(diagnostics);fs.mkdirSync(path.join(diagnostics,'case1'));
+  fs.writeFileSync(path.join(diagnostics,'case1','comparison.png'),'fixture');
+  assert.equal(copyFailureDiagnostics(source,'missing',dest),false);
+  assert.equal(copyFailureDiagnostics(source,'diagnostics',dest),true);
+  assert.equal(fs.readFileSync(path.join(dest,'case1','comparison.png'),'utf8'),'fixture');
+  assert.throws(()=>copyFailureDiagnostics(source,'../outside',path.join(dir,'bad')));
+  fs.mkdirSync(path.join(source,'empty'));assert.equal(copyFailureDiagnostics(source,'empty',path.join(dir,'empty')),false);
+  fs.symlinkSync(diagnostics,path.join(source,'linked'),'junction');
+  assert.throws(()=>copyFailureDiagnostics(source,'linked',path.join(dir,'linked')));
 });

@@ -27,10 +27,23 @@ on:
       package_profile:
         type: string
         required: true
+      dotnet_version:
+        description: Optional .NET SDK version for Windows dotnet-inno packaging
+        type: string
+        required: false
+        default: ""
       package_script:
         type: string
         required: true
       acceptance_script:
+        type: string
+        required: false
+        default: ""
+      acceptance_diagnostics_path:
+        type: string
+        required: false
+        default: ""
+      acceptance_diagnostics_name:
         type: string
         required: false
         default: ""
@@ -64,6 +77,11 @@ on:
         type: string
         required: false
         default: "numeric-3-or-4"
+      allow_trusted_candidate_runners:
+        description: Use configured Windows runner only for trusted default-branch candidates
+        type: boolean
+        required: false
+        default: false
       allow_release_runners:
         type: boolean
         required: false
@@ -114,8 +132,11 @@ jobs:
       source_commit: ${{ inputs.source_commit }}
       quality_result: ${{ inputs.quality_result }}
       package_profile: ${{ inputs.package_profile }}
+      dotnet_version: ${{ inputs.dotnet_version }}
       package_script: ${{ inputs.package_script }}
       acceptance_script: ${{ inputs.acceptance_script }}
+      acceptance_diagnostics_path: ${{ inputs.acceptance_diagnostics_path }}
+      acceptance_diagnostics_name: ${{ inputs.acceptance_diagnostics_name }}
       acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
       artifact_name: ${{ inputs.artifact_name }}
       checksum_manifest: ${{ inputs.checksum_manifest }}
@@ -125,6 +146,7 @@ jobs:
       installer_output_dir: ${{ inputs.installer_output_dir }}
       non_installer_paths: ${{ inputs.non_installer_paths }}
       version_policy: ${{ inputs.version_policy }}
+      allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
       allow_release_runners: ${{ inputs.allow_release_runners }}
       timeout_minutes: ${{ inputs.timeout_minutes }}
       app_project: ${{ inputs.app_project }}

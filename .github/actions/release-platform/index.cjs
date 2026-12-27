@@ -1,8 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {assert,sha}=require('../ci-infrastructure/policy.cjs');
-const {resolve,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
-const {build,accept,sign,extract,validateArtifact,assetNames,acceptanceEvidence}=require('./payload.cjs');
+const {resolve,eventIdentity,trustedCandidateRunner,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
+const {build,accept,sign,extract,validateArtifact,assetNames,acceptanceEvidence,copyFailureDiagnostics}=require('./payload.cjs');
 const {publish,client,signStates}=require('./publish.cjs');
 const env=process.env;
 const o=Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('INPUT_')).map(([k,v])=>[k.slice(6).toLowerCase(),v]));
@@ -27,7 +27,7 @@ function root(){
   assert(path.dirname(p)===w&&/^shared-ci-[A-Za-z0-9]+$/.test(path.basename(p))&&fs.realpathSync(p)===p,'Expected verified detached checkout');return p;
 }
 function config(){
-  for(const k of ['allow_manifest_release','allow_release_runners','allow_owned_draft_resume','candidate','skip_published_manifest','generate_release_notes'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
+  for(const k of ['allow_manifest_release','allow_release_runners','allow_trusted_candidate_runners','allow_owned_draft_resume','candidate','skip_published_manifest','generate_release_notes'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
   assert(o.generate_release_notes!=='true'||!o.notes_path,'Generated notes cannot be combined with a notes file');
   if(o.artifact_name)assert(/^[A-Za-z0-9][A-Za-z0-9_-]{0,64}$/.test(o.artifact_name),'Unsafe artifact name');
   assert(['require-match','tag-authoritative'].includes(o.tag_manifest_policy),'Invalid tag manifest policy');
@@ -52,6 +52,7 @@ async function main(){
       if(o.next_operation!=='package')assert(o.installer_name===names.installer,'Expected installer output mismatch');
       if(o.next_operation==='package'){
         acceptanceEvidence(o,names);
+        if(o.acceptance_diagnostics_path){assert(o.acceptance_script,'Diagnostics require an acceptance hook');relative(o.acceptance_diagnostics_path);}
         assert(o.artifact_name&&o.package_script&&(o.installer_required==='false'||o.installer_output_dir),'Package inputs missing');
         relative(o.package_script);if(o.installer_required!=='false')relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
       }
@@ -64,7 +65,12 @@ async function main(){
   const id=idFromInputs();
   const options={...o,release_version:id.version,release_tag:id.tag};
   if(operation==='build'){
-    assert(o.runner_environment==='github-hosted'||(o.runner_environment==='self-hosted'&&id.eligible&&o.allow_release_runners==='true'),'Unapproved package runner');
+    let trustedCandidate=false;
+    if(o.runner_environment==='self-hosted'&&!id.eligible&&o.candidate==='true'&&o.allow_trusted_candidate_runners==='true'){
+      const {identity}=eventIdentity(o.default_branch);
+      trustedCandidate=trustedCandidateRunner(identity,true,true)&&identity.expected===id.commit;
+    }
+    assert(o.runner_environment==='github-hosted'||(o.runner_environment==='self-hosted'&&((id.eligible&&o.allow_release_runners==='true')||trustedCandidate)),'Unapproved package runner');
     const target=dir(),installer=build(options,id,root(),target);
     out('artifact_directory',path.basename(target));out('installer_name',installer);return;
   }
@@ -72,8 +78,20 @@ async function main(){
   const raw=safe(env.GITHUB_WORKSPACE,'release-raw','dir');
   extract(raw,target,o.artifact_id,o.artifact_digest);
   if(operation==='accept'){
-    const installer=accept(options,id,root(),target);
-    out('artifact_directory',path.basename(target));out('installer_name',installer);return;
+    const source=root();
+    try{
+      const installer=accept(options,id,source,target);
+      out('artifact_directory',path.basename(target));out('installer_name',installer);return;
+    }catch(error){
+      if(o.acceptance_diagnostics_path){
+        try{
+          const dest=path.join(target,'failure-diagnostics');
+          if(copyFailureDiagnostics(source,o.acceptance_diagnostics_path,dest))
+            out('diagnostics_directory',path.relative(env.GITHUB_WORKSPACE,dest).split(path.sep).join('/'));
+        }catch(diagnosticsError){console.error('Acceptance diagnostics rejected: '+String(diagnosticsError.message).replace(/[\r\n]/g,' '));}
+      }
+      throw error;
+    }
   }
   assert(id.eligible,'Release-only stage');
   if(operation==='sign'){

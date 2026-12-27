@@ -35,10 +35,23 @@ on:
       package_profile:
         type: string
         required: true
+      dotnet_version:
+        description: Optional .NET SDK version for Windows dotnet-inno packaging
+        type: string
+        required: false
+        default: ""
       package_script:
         type: string
         required: true
       acceptance_script:
+        type: string
+        required: false
+        default: ""
+      acceptance_diagnostics_path:
+        type: string
+        required: false
+        default: ""
+      acceptance_diagnostics_name:
         type: string
         required: false
         default: ""
@@ -78,6 +91,10 @@ on:
         required: false
         default: ""
       allow_manifest_release:
+        type: boolean
+        required: false
+        default: false
+      allow_trusted_candidate_runners:
         type: boolean
         required: false
         default: false
@@ -143,8 +160,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
+      - name: Validate optional package SDK configuration
+        shell: bash
+        env:
+          PACKAGE_PROFILE: ${{ inputs.package_profile }}
+          PACKAGE_DOTNET_VERSION: ${{ inputs.dotnet_version }}
+          DIAGNOSTICS_PATH: ${{ inputs.acceptance_diagnostics_path }}
+          DIAGNOSTICS_NAME: ${{ inputs.acceptance_diagnostics_name }}
+        run: |
+          if [[ -n "$DIAGNOSTICS_NAME" ]]; then
+            [[ -n "$DIAGNOSTICS_PATH" && "$DIAGNOSTICS_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,64}$ ]] || { echo 'Invalid failure diagnostics configuration'; exit 1; }
+          fi
+          if [[ -n "$PACKAGE_DOTNET_VERSION" ]]; then
+            [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
+          fi
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
         with:
           operation: preflight
           next_operation: package
@@ -163,6 +194,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_diagnostics_path: ${{ inputs.acceptance_diagnostics_path }}
           acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
@@ -175,6 +207,7 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
@@ -201,8 +234,15 @@ jobs:
           default_branch: ${{ inputs.default_branch }}
           source_commit: ${{ needs.preflight.outputs.commit }}
           source_object: ${{ needs.preflight.outputs.source_object }}
+      - name: Provision requested .NET SDK for packaging
+        if: ${{ inputs.package_profile == 'dotnet-inno' && inputs.dotnet_version != '' }}
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: ${{ inputs.dotnet_version }}
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -224,6 +264,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_diagnostics_path: ${{ inputs.acceptance_diagnostics_path }}
           acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
@@ -236,6 +277,7 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
@@ -280,7 +322,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
@@ -304,6 +346,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_diagnostics_path: ${{ inputs.acceptance_diagnostics_path }}
           acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
@@ -316,12 +359,21 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
           installer_script: ${{ inputs.installer_script }}
           windows_compiler_path: ${{ inputs.windows_compiler_path }}
           version_manifest: ${{ inputs.version_manifest }}
+      - name: Upload hosted acceptance failure diagnostics
+        if: ${{ failure() && steps.accept.outputs.diagnostics_directory != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.acceptance_diagnostics_name || format('{0}-acceptance-diagnostics', inputs.artifact_name) }}
+          path: ${{ steps.accept.outputs.diagnostics_directory }}
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
       - id: upload
         uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
         with:
