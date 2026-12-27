@@ -16,7 +16,7 @@ test('Python shares Phase 1A source and gate and reuses the extracted quality he
   const w=load('.github/workflows/v1-python-ci.yml'),q=w.jobs.quality,d=load('.github/workflows/v1-dotnet-ci.yml');
   assert.match(w.jobs.plan.uses,/v1-ci-plan\.yml@[a-f0-9]{40}$/);assert.equal(w.jobs.plan.with.hosted_smoke,expr('inputs.browser_smoke'));
   assert.deepEqual(q.needs,['config','plan']);assert.equal(q.if,expr('needs.plan.outputs.source_commit == inputs.source_commit'));
-  assert.equal(q['runs-on'],expr('matrix.runner'));assert.equal(q.strategy['fail-fast'],false);
+  assert.equal(q['runs-on'],expr('matrix.runner'));assert.equal(q.strategy['fail-fast'],true);
   assert.equal(q.steps[0].with.source_object,expr('needs.plan.outputs.source_object'));assert.equal(q.steps[0].with.operation,'checkout');
   const win=q.steps.find(s=>s.id==='portable');assert.match(win.uses,/portable-python@[a-f0-9]{40}$/);assert.equal(win.if,expr("runner.os == 'Windows'"));
   const py=q.steps.find(s=>s.id==='python');assert.equal(py.with.python_path,expr('steps.portable.outputs.python_path'));assert.equal(py.with.runner_environment,expr('runner.environment'));
