@@ -33,6 +33,10 @@ on:
         type: boolean
         required: false
         default: false
+      skip_published_manifest:
+        type: boolean
+        required: false
+        default: false
     outputs:
       commit:
         description: commit
@@ -46,6 +50,9 @@ on:
       release_eligible:
         description: release eligible
         value: ${{ jobs.identity.outputs.release_eligible }}
+      already_published:
+        description: True when an eligible manifest release was skipped because its public release exists
+        value: ${{ jobs.identity.outputs.already_published }}
 permissions:
   contents: read
 jobs:
@@ -58,12 +65,13 @@ jobs:
       version: ${{ steps.identity.outputs.version }}
       tag: ${{ steps.identity.outputs.tag }}
       release_eligible: ${{ steps.identity.outputs.release_eligible }}
+      already_published: ${{ steps.identity.outputs.already_published }}
     steps:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
       - id: identity
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@216bd513991f3507f2475e7ae3bafc9fd9930274
         with:
           operation: identify
           token: ${{ github.token }}
@@ -76,3 +84,4 @@ jobs:
           manifest_path: ${{ inputs.manifest_path }}
           version_validation_script: ${{ inputs.version_validation_script }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          skip_published_manifest: ${{ inputs.skip_published_manifest }}

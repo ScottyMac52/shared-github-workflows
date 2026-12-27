@@ -33,6 +33,10 @@ inputs:
     description: allow manifest release
     required: false
     default: "false"
+  skip_published_manifest:
+    description: Treat an already published manifest version as a successful no-op in identity only
+    required: false
+    default: "false"
   source_commit:
     description: source commit
     required: false
@@ -224,6 +228,8 @@ outputs:
     description: tag
   release_eligible:
     description: release eligible
+  already_published:
+    description: Existing public manifest release was skipped
   kind:
     description: kind
   windows_runner:

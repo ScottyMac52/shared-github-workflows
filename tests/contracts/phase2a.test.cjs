@@ -38,3 +38,13 @@ test('manual validation cannot publish or sign or use persistent runners',()=>{
   assert.equal(w.jobs.identity.with.allow_manifest_release,false);assert.equal(w.jobs.candidate.with.allow_release_runners,false);
   assert.deepEqual(w.jobs.quality.strategy.matrix.os,['ubuntu-latest','windows-latest']);assert.deepEqual(Object.keys(w.jobs).sort(),['candidate','identity','quality']);
 });
+
+test('published manifest no-op is default-off and exposed only in hosted read-only identity',()=>{
+  const w=load('.github/workflows/v1-release-identity.yml');
+  assert.equal(w.on.workflow_call.inputs.skip_published_manifest.default,false);
+  assert.equal(w.jobs.identity['runs-on'],'ubuntu-latest');
+  assert.deepEqual(w.permissions,{contents:'read'});
+  assert.equal(w.jobs.identity.steps.find(s=>s.id==='identity').with.skip_published_manifest,e('inputs.skip_published_manifest'));
+  assert.equal(w.jobs.identity.outputs.already_published,e('steps.identity.outputs.already_published'));
+  assert.equal(w.on.workflow_call.outputs.already_published.value,e('jobs.identity.outputs.already_published'));
+});
