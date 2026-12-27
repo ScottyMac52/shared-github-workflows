@@ -2,6 +2,10 @@ name: V1 shared Windows packaging core
 on:
   workflow_call:
     inputs:
+      control_plane_runner:
+        description: Verified prior Linux runner JSON; hosted by default
+        type: string
+        default: '"ubuntu-latest"'
       default_branch:
         type: string
         required: false
@@ -149,7 +153,7 @@ permissions:
 jobs:
   preflight:
     name: Verify release identity and required gates
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.control_plane_runner) }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -161,7 +165,11 @@ jobs:
       kind: ${{ steps.verify.outputs.kind }}
       windows_runner: ${{ steps.verify.outputs.windows_runner }}
     steps:
+      - name: Prepare self-hosted Linux tools
+        if: runner.environment == 'self-hosted'
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@6bbdf2bac9507f4b64005b23b884d62956e1b72d
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
       - name: Validate optional package SDK configuration
@@ -179,9 +187,10 @@ jobs:
             [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
           fi
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: preflight
+          control_plane_runner: ${{ inputs.control_plane_runner }}
           next_operation: package
           token: ${{ github.token }}
           runner_environment: ${{ runner.environment }}
@@ -247,7 +256,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -328,7 +337,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
