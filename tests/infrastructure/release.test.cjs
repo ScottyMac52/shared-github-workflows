@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
-const {version,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
+const {version,selectReleaseVersion,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
 const {assetNames,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
@@ -144,4 +144,23 @@ test('generated note failures and conflicting inputs never create a draft',async
     assert.ok(!api.calls.some(x=>x[0]==='PATCH'));
     if(setup.publicRelease||updates.notes_path||notes)assert.ok(!api.calls.some(x=>x[1]==='/releases/generate-notes'));
   }
+});
+
+test('tag authority is explicit; default policy rejects a tag/manifest mismatch',()=>{
+  const tagged={kind:'tag',ref:'refs/tags/v1.6.1.0'};
+  assert.equal(selectReleaseVersion(tagged,'1.6.1.0','numeric-4'),'1.6.1.0');
+  assert.equal(selectReleaseVersion(tagged,'','numeric-4'),'1.6.1.0');
+  assert.throws(()=>selectReleaseVersion(tagged,'1.6.0.0','numeric-4'),/Tag and manifest version differ/);
+  assert.equal(selectReleaseVersion(tagged,'1.6.0.0','numeric-4','tag-authoritative'),'1.6.1.0');
+});
+test('tag authority preserves manifest authority for branches and all version syntax checks',()=>{
+  const branch={kind:'branch',ref:'refs/heads/main'};
+  const tagged={kind:'tag',ref:'refs/tags/v1.6.1.0'};
+  for(const mode of ['require-match','tag-authoritative']){
+    assert.equal(selectReleaseVersion(branch,'1.6.0.0','numeric-4',mode),'1.6.0.0');
+    assert.throws(()=>selectReleaseVersion(branch,'1.6.0','numeric-4',mode));
+    assert.throws(()=>selectReleaseVersion(tagged,'not-a-version','numeric-4',mode));
+    assert.throws(()=>selectReleaseVersion({...tagged,ref:'refs/tags/v1.6.1'},'1.6.0.0','numeric-4',mode));
+  }
+  assert.throws(()=>selectReleaseVersion(tagged,'1.6.0.0','numeric-4','unknown'),/Invalid tag manifest policy/);
 });
