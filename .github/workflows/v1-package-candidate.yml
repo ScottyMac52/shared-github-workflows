@@ -69,6 +69,11 @@ on:
         type: string
         required: false
         default: "numeric-3-or-4"
+      allow_trusted_candidate_runners:
+        description: Use configured Windows runner only for trusted default-branch candidates
+        type: boolean
+        required: false
+        default: false
       allow_release_runners:
         type: boolean
         required: false
@@ -131,6 +136,7 @@ jobs:
       installer_output_dir: ${{ inputs.installer_output_dir }}
       non_installer_paths: ${{ inputs.non_installer_paths }}
       version_policy: ${{ inputs.version_policy }}
+      allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
       allow_release_runners: ${{ inputs.allow_release_runners }}
       timeout_minutes: ${{ inputs.timeout_minutes }}
       app_project: ${{ inputs.app_project }}
