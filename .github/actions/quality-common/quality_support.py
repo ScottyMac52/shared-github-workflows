@@ -124,10 +124,20 @@ def aggregate(workspace, o, allowed_stages, directory_name, title, validate):
     return 1 if errors else 0
 
 
-def document(path, tag):
+def document(path, tag, *, allow_cobertura_doctype=False):
     path = Path(path)
     require(0 < path.stat().st_size <= 256 * 1024 * 1024, "Missing or oversized report")
     data = path.read_bytes()
+    require(0 < len(data) <= 256 * 1024 * 1024, "Missing or oversized report")
+    if allow_cobertura_doctype:
+        require(tag == "coverage", "Cobertura declaration is only valid for coverage XML")
+        # ReportGenerator emits this exact external declaration. Remove it before parsing;
+        # never resolve it or allow any other DTD, internal subset, or entity declaration.
+        data = re.sub(
+            rb'\A((?:\xef\xbb\xbf)?(?:<\?xml version="1\.0" encoding="utf-8"\?>)?[ \t\r\n]*)'
+            rb'<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">',
+            rb'\1', data, count=1,
+        )
     plain = data.replace(b"\x00", b"").upper()
     require(b"<!DOCTYPE" not in plain and b"<!ENTITY" not in plain, "DTD/entities are forbidden")
     root = ET.fromstring(data)
