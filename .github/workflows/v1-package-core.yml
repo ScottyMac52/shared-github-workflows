@@ -42,6 +42,10 @@ on:
         type: string
         required: false
         default: ""
+      acceptance_evidence_path:
+        type: string
+        required: false
+        default: ""
       artifact_name:
         type: string
         required: true
@@ -140,7 +144,7 @@ jobs:
         with:
           python-version: '3.12'
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@8e685bcb72e118ec9c70cb6fb8f63ce590fca760
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
         with:
           operation: preflight
           next_operation: package
@@ -159,6 +163,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
           retention_days: ${{ inputs.retention_days }}
@@ -197,7 +202,7 @@ jobs:
           source_commit: ${{ needs.preflight.outputs.commit }}
           source_object: ${{ needs.preflight.outputs.source_object }}
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@8e685bcb72e118ec9c70cb6fb8f63ce590fca760
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -219,6 +224,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
           retention_days: ${{ inputs.retention_days }}
@@ -274,7 +280,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@8e685bcb72e118ec9c70cb6fb8f63ce590fca760
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
@@ -298,6 +304,7 @@ jobs:
           package_profile: ${{ inputs.package_profile }}
           package_script: ${{ inputs.package_script }}
           acceptance_script: ${{ inputs.acceptance_script }}
+          acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
           artifact_name: ${{ inputs.artifact_name }}
           checksum_manifest: ${{ inputs.checksum_manifest }}
           retention_days: ${{ inputs.retention_days }}
