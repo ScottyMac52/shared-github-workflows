@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
 const {version,selectReleaseVersion,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
-const {assetNames,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
+const {assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
 const id={commit:'a'.repeat(40),object:'b'.repeat(40),version:'1.1.0.0',tag:'v1.1.0.0',eligible:true,kind:'tag'};
@@ -163,4 +163,43 @@ test('tag authority preserves manifest authority for branches and all version sy
     assert.throws(()=>selectReleaseVersion({...tagged,ref:'refs/tags/v1.6.1'},'1.6.0.0','numeric-4',mode));
   }
   assert.throws(()=>selectReleaseVersion(tagged,'1.6.0.0','numeric-4','unknown'),/Invalid tag manifest policy/);
+});
+
+const acceptanceOptions={...opts,non_installer_paths:'["dist/app.zip"]',acceptance_script:'accept.cjs',acceptance_evidence_path:'TEST-EVIDENCE.json'};
+function evidenceHook(repo,extra=''){
+  fs.writeFileSync(path.join(repo,'accept.cjs'),"const fs=require('node:fs');const p=require('node:path');"+extra+"fs.writeFileSync(process.env.CI_ACCEPTANCE_EVIDENCE_PATH,JSON.stringify({version:process.env.RELEASE_VERSION,sourceCommit:process.env.CI_SOURCE_COMMIT,checks:['portable startup','installed payload']}));");
+}
+test('hosted acceptance evidence is appended only after exact tested bytes are verified',t=>{
+  const {dir,names}=fixture(t,'built'),repo=path.dirname(dir);
+  const before=names.assets.map(n=>fileRecord(dir,n));
+  evidenceHook(repo);
+  assert.equal(accept(acceptanceOptions,id,repo,dir),names.installer);
+  assert.deepEqual(names.assets.map(n=>fileRecord(dir,n)),before);
+  const finalOpts={...opts,non_installer_assets:'["app.zip","TEST-EVIDENCE.json"]'},finalNames=assetNames(finalOpts);
+  artifact({root:repo,relative:'payload',name:'accepted',runId:'42',attempt:'1',retention:1,commit:id.commit});
+  assert.equal(verifyPayload(dir,finalOpts,id,finalNames,['accepted']).meta.state,'accepted');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'TEST-EVIDENCE.json'),'utf8')).sourceCommit,id.commit);
+});
+test('acceptance evidence rejects source collisions and absent acceptance hooks',()=>{
+  const names=assetNames(opts);
+  for(const overrides of [{acceptance_evidence_path:'../bad.json'},{acceptance_evidence_path:'app.zip'},{acceptance_evidence_path:'release-metadata.json'},{acceptance_script:''}]){
+    assert.throws(()=>acceptanceEvidence({...acceptanceOptions,...overrides},names));
+  }
+});
+test('acceptance evidence missing, stale or invalid identity prevents accepted payload',t=>{
+  for(const mode of ['missing','stale','wrong-source']){
+    const {dir}=fixture(t,'built'),repo=path.dirname(dir);
+    if(mode==='stale'){evidenceHook(repo);fs.writeFileSync(path.join(repo,'TEST-EVIDENCE.json'),'stale');}
+    else if(mode==='missing')fs.writeFileSync(path.join(repo,'accept.cjs'),'process.exit(0);');
+    else fs.writeFileSync(path.join(repo,'accept.cjs'),"require('node:fs').writeFileSync(process.env.CI_ACCEPTANCE_EVIDENCE_PATH,JSON.stringify({version:process.env.RELEASE_VERSION,sourceCommit:'wrong',checks:['checked']}));");
+    assert.throws(()=>accept(acceptanceOptions,id,repo,dir));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'release-metadata.json'),'utf8')).state,'built');
+    assert.ok(!fs.existsSync(path.join(dir,'TEST-EVIDENCE.json')));
+  }
+});
+test('acceptance evidence cannot legitimize mutation of the tested payload',t=>{
+  const {dir}=fixture(t,'built'),repo=path.dirname(dir);
+  evidenceHook(repo,"fs.writeFileSync(p.join(process.env.CI_PAYLOAD_DIR,'app.zip'),'tampered');");
+  assert.throws(()=>accept(acceptanceOptions,id,repo,dir),/manifest file\/digest mismatch/);
+  assert.ok(!fs.existsSync(path.join(dir,'TEST-EVIDENCE.json')));
 });
