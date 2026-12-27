@@ -35,6 +35,11 @@ on:
       package_profile:
         type: string
         required: true
+      dotnet_version:
+        description: Optional .NET SDK version for Windows dotnet-inno packaging
+        type: string
+        required: false
+        default: ""
       package_script:
         type: string
         required: true
@@ -143,6 +148,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
+      - name: Validate optional package SDK configuration
+        shell: bash
+        env:
+          PACKAGE_PROFILE: ${{ inputs.package_profile }}
+          PACKAGE_DOTNET_VERSION: ${{ inputs.dotnet_version }}
+        run: |
+          if [[ -n "$PACKAGE_DOTNET_VERSION" ]]; then
+            [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
+          fi
       - id: verify
         uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
         with:
@@ -201,6 +215,13 @@ jobs:
           default_branch: ${{ inputs.default_branch }}
           source_commit: ${{ needs.preflight.outputs.commit }}
           source_object: ${{ needs.preflight.outputs.source_object }}
+      - name: Provision requested .NET SDK for packaging
+        if: ${{ inputs.package_profile == 'dotnet-inno' && inputs.dotnet_version != '' }}
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: ${{ inputs.dotnet_version }}
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
         uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
         with:
