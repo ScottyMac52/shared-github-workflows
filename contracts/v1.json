@@ -599,6 +599,12 @@
           "required": true,
           "format": "repo-path"
         },
+        "acceptance_evidence_path": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
+        },
         "acceptance_script": {
           "type": "string",
           "required": false,
@@ -1004,6 +1010,12 @@
           "type": "string",
           "required": true,
           "format": "repo-path"
+        },
+        "acceptance_evidence_path": {
+          "type": "string",
+          "required": false,
+          "format": "repo-path",
+          "default": ""
         },
         "acceptance_script": {
           "type": "string",
