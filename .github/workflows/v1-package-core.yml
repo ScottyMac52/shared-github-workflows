@@ -86,6 +86,10 @@ on:
         type: boolean
         required: false
         default: false
+      allow_trusted_candidate_runners:
+        type: boolean
+        required: false
+        default: false
       allow_release_runners:
         type: boolean
         required: false
@@ -158,7 +162,7 @@ jobs:
             [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
           fi
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@36faa9e39507b2527025db84ef3a5a91e8150c09
         with:
           operation: preflight
           next_operation: package
@@ -189,6 +193,7 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
@@ -223,7 +228,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@36faa9e39507b2527025db84ef3a5a91e8150c09
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -257,6 +262,7 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
@@ -301,7 +307,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@2b84443ee2eabfb321af778ea549026f1b3dd689
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@36faa9e39507b2527025db84ef3a5a91e8150c09
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
@@ -337,6 +343,7 @@ jobs:
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}
           allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_trusted_candidate_runners: ${{ inputs.allow_trusted_candidate_runners }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           app_project: ${{ inputs.app_project }}
