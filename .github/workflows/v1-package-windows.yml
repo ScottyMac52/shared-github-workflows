@@ -63,6 +63,10 @@ on:
         type: string
         required: false
         default: "numeric-3-or-4"
+      tag_manifest_policy:
+        type: string
+        required: false
+        default: "require-match"
       manifest_path:
         type: string
         required: false
@@ -132,6 +136,7 @@ jobs:
       installer_output_dir: ${{ inputs.installer_output_dir }}
       non_installer_paths: ${{ inputs.non_installer_paths }}
       version_policy: ${{ inputs.version_policy }}
+      tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
       manifest_path: ${{ inputs.manifest_path }}
       allow_manifest_release: ${{ inputs.allow_manifest_release }}
       allow_release_runners: ${{ inputs.allow_release_runners }}

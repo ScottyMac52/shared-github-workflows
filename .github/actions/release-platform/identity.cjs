@@ -47,6 +47,15 @@ function hook(root,s,env,message){
   else if(ext==='.py')run(process.platform==='win32'?'python':'python3',['-I',file],root,env,message);
   else throw Error('Unsupported reviewed hook type');
 }
+function selectReleaseVersion(identity, manifest, policy, tagManifestPolicy='require-match'){
+  assert(['require-match','tag-authoritative'].includes(tagManifestPolicy),'Invalid tag manifest policy');
+  assert(['numeric-3','numeric-4','numeric-3-or-4','repo-semver'].includes(policy),'Invalid version policy');
+  const mv=manifest?version(manifest,policy):'';
+  if(identity.kind!=='tag')return mv;
+  const tagVersion=version(identity.ref.slice(11),policy);
+  if(mv&&tagManifestPolicy==='require-match')assert(mv===tagVersion,'Tag and manifest version differ');
+  return tagVersion;
+}
 function releaseDecision(i,v,manifest,allow){
   assert(typeof allow==='boolean','Invalid manifest release switch');
   if(i.kind==='tag')return {version:v,tag:'v'+v,eligible:true,kind:'tag'};
@@ -72,8 +81,7 @@ function resolve(o,{validator=false,keep=false,requireRelease=false,candidate=fa
     const policy=o.version_policy;
     assert(['numeric-3','numeric-4','numeric-3-or-4','repo-semver'].includes(policy),'Invalid version policy');
     const mv=o.manifest_path?manifestVersion(checkout.path,o.manifest_path,policy):'';
-    const v=identity.kind==='tag'?version(identity.ref.slice(11),policy):mv;
-    if(identity.kind==='tag'&&mv)assert(mv===v,'Tag and manifest version differ');
+    const v=selectReleaseVersion(identity,mv,policy,o.tag_manifest_policy);
     const result=releaseDecision(identity,v,!!o.manifest_path,o.allow_manifest_release==='true');
     if(requireRelease)assert(result.eligible&&!!v,'Publication requires new trusted version tag or explicit default-branch manifest release');
     if(candidate)assert(!result.eligible&&identity.kind!=='tag'&&!!v,'Candidate requires a non-release ref and manifest version');
@@ -102,4 +110,4 @@ function requireGates(o,packageGate=false){
   const results={quality:o.quality_result};if(packageGate)results.package=o.package_result;
   gate(Object.keys(results),results);
 }
-module.exports={version,relative,safe,childEnv,hook,releaseDecision,context,resolve,publishedManifestNoop,requireGates,run};
+module.exports={version,relative,safe,childEnv,hook,selectReleaseVersion,releaseDecision,context,resolve,publishedManifestNoop,requireGates,run};

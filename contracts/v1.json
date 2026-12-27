@@ -137,6 +137,12 @@
             "repo-semver"
           ]
         },
+        "tag_manifest_policy": {
+          "type": "string",
+          "required": false,
+          "default": "require-match",
+          "enum": ["require-match", "tag-authoritative"]
+        },
         "manifest_path": {
           "type": "string",
           "required": false,
@@ -642,6 +648,12 @@
             "repo-semver"
           ]
         },
+        "tag_manifest_policy": {
+          "type": "string",
+          "required": false,
+          "default": "require-match",
+          "enum": ["require-match", "tag-authoritative"]
+        },
         "manifest_path": {
           "type": "string",
           "required": false,
@@ -817,6 +829,12 @@
             "numeric-3-or-4",
             "repo-semver"
           ]
+        },
+        "tag_manifest_policy": {
+          "type": "string",
+          "required": false,
+          "default": "require-match",
+          "enum": ["require-match", "tag-authoritative"]
         },
         "manifest_path": {
           "type": "string",
@@ -1179,6 +1197,12 @@
             "numeric-3-or-4",
             "repo-semver"
           ]
+        },
+        "tag_manifest_policy": {
+          "type": "string",
+          "required": false,
+          "default": "require-match",
+          "enum": ["require-match", "tag-authoritative"]
         },
         "manifest_path": {
           "type": "string",
