@@ -39,6 +39,7 @@ jobs:
       source_commit: ${{ needs.identity.outputs.commit }}
       node_version: "22"
       live_smoke_script: scripts/live-smoke.js
+      allow_live_smoke: true
   deploy:
     needs:
       - identity
@@ -54,3 +55,6 @@ jobs:
       quality_result: ${{ needs.quality.result }}
       targets: '["linux","windows"]'
       deploy_script: scripts/deploy.mjs
+      quality_artifact_id: ${{ needs.quality.outputs.coverage_artifact_id }}
+      allow_deployment: true
+      version_policy: numeric-3

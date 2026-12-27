@@ -868,6 +868,75 @@
           "default": 0,
           "min": 0,
           "max": 90
+        },
+        "quality_artifact_id": {
+          "type": "string",
+          "required": true,
+          "from": {
+            "stage": "quality",
+            "output": "coverage_artifact_id"
+          }
+        },
+        "allow_deployment": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
+        "version_policy": {
+          "type": "string",
+          "required": false,
+          "default": "repo-semver",
+          "enum": [
+            "numeric-3",
+            "numeric-4",
+            "numeric-3-or-4",
+            "repo-semver"
+          ]
+        },
+        "quality_stages": {
+          "type": "string",
+          "required": false,
+          "default": "[\"linux\",\"windows\"]",
+          "format": "json-strings"
+        },
+        "transaction_mode": {
+          "type": "string",
+          "required": false,
+          "default": "integrated",
+          "enum": [
+            "integrated",
+            "managed"
+          ]
+        },
+        "node_version": {
+          "type": "string",
+          "required": false,
+          "default": "22"
+        },
+        "deployment_config": {
+          "type": "string",
+          "required": false,
+          "default": "{}"
+        },
+        "timeout_minutes": {
+          "type": "number",
+          "required": false,
+          "default": 20,
+          "min": 5,
+          "max": 60
+        },
+        "hook_timeout_seconds": {
+          "type": "number",
+          "required": false,
+          "default": 180,
+          "min": 10,
+          "max": 900
+        },
+        "artifact_prefix": {
+          "type": "string",
+          "required": false,
+          "default": "service-deploy",
+          "format": "nonempty"
         }
       },
       "outputs": [
