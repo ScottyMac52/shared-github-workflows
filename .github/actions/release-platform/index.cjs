@@ -30,6 +30,7 @@ function config(){
   for(const k of ['allow_manifest_release','allow_release_runners','allow_owned_draft_resume','candidate','skip_published_manifest','generate_release_notes'])assert(['true','false'].includes(o[k]),'Invalid boolean: '+k);
   assert(o.generate_release_notes!=='true'||!o.notes_path,'Generated notes cannot be combined with a notes file');
   if(o.artifact_name)assert(/^[A-Za-z0-9][A-Za-z0-9_-]{0,64}$/.test(o.artifact_name),'Unsafe artifact name');
+  assert(['require-match','tag-authoritative'].includes(o.tag_manifest_policy),'Invalid tag manifest policy');
   if(o.version_manifest)o.manifest_path=o.version_manifest;
 }
 async function main(){
