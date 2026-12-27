@@ -278,6 +278,11 @@
           "required": false,
           "default": "dotnet-ci",
           "format": "nonempty"
+        },
+        "publish_legacy_coverage_artifact": {
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       },
       "outputs": [

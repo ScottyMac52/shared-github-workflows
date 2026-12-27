@@ -107,6 +107,11 @@ on:
         type: string
         required: false
         default: "dotnet-ci"
+      publish_legacy_coverage_artifact:
+        description: Opt in to the historical Linux coverage artifact name during migration
+        type: boolean
+        required: false
+        default: false
     outputs:
       coverage_artifact_id:
         description: Immutable aggregate quality diagnostics artifact ID
@@ -145,6 +150,12 @@ jobs:
           branch_threshold: ${{ inputs.branch_threshold }}
           crap_ceiling: ${{ inputs.crap_ceiling }}
           coverage_include: ${{ inputs.coverage_include }}
+      - name: Reject incompatible legacy coverage export
+        if: ${{ inputs.publish_legacy_coverage_artifact && (!inputs.linux_tests || !inputs.coverage_required || inputs.coverage_os == 'windows') }}
+        shell: bash
+        run: |
+          echo "::error::Legacy coverage export requires Linux tests with coverage enabled."
+          exit 1
   plan:
     uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@afbf147d0ec45f28520e020d5c054ce6d251cd6e
     with:
@@ -228,6 +239,18 @@ jobs:
           directory: ${{ steps.dotnet.outputs.diagnostics_dir }}
           source_commit: ${{ needs.plan.outputs.source_commit }}
           retention_days: ${{ needs.plan.outputs.retention_days }}
+      - name: Upload legacy Linux coverage artifact
+        if: ${{ always() && !cancelled() && inputs.publish_legacy_coverage_artifact && matrix.stage == 'linux' && steps.dotnet.outputs.diagnostics_dir != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: coverage
+          path: |
+            ${{ steps.dotnet.outputs.diagnostics_dir }}/raw/**/*.opencover.xml
+            ${{ steps.dotnet.outputs.diagnostics_dir }}/raw/**/*.cobertura.xml
+            ${{ steps.dotnet.outputs.diagnostics_dir }}/raw/**/*.trx
+          retention-days: ${{ needs.plan.outputs.retention_days }}
+          if-no-files-found: error
+          overwrite: false
   report:
     name: Collect .NET quality diagnostics
     needs: [config, plan, quality]

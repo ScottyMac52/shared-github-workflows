@@ -58,3 +58,25 @@ jobs:
       timeout_minutes: 20
       artifact_prefix: v1-dotnet-fixture
       allow_release_runners: false
+      publish_legacy_coverage_artifact: true
+  verify-legacy-coverage:
+    name: Verify legacy raw coverage artifact contract
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: coverage
+          path: coverage
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Require nonempty raw coverage and TRX reports
+        shell: python
+        run: |
+          from pathlib import Path
+          root = Path("coverage")
+          for pattern in ("*.opencover.xml", "*.cobertura.xml", "*.trx"):
+              files = list(root.rglob(pattern))
+              assert files and all(p.stat().st_size > 0 for p in files), pattern
