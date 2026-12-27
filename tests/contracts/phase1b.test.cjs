@@ -65,7 +65,14 @@ test('Legacy Linux coverage artifact is opt-in and exported alongside the immuta
   assert.equal(alias.with.path.trim(),['*.opencover.xml','*.cobertura.xml','*.trx'].map(extension=>expr('steps.dotnet.outputs.diagnostics_dir')+'/raw/**/'+extension).join('\n'));
   assert.equal(alias.with['if-no-files-found'],'error');
   assert.equal(alias.with.overwrite,false);
-  assert.ok(j.quality.steps.some(s=>s.name==='Upload stage diagnostics'));
+  const primary=j.quality.steps.find(s=>s.uses?.includes('/upload-ci-artifact@'));
+  assert.ok(primary,'immutable stage diagnostic upload must exist');
+  assert.match(primary.uses,/\/upload-ci-artifact@[a-f0-9]{40}$/);
+  assert.ok(primary.if.includes('always()'));
+  assert.equal(primary.with.name,expr('inputs.artifact_prefix')+'-'+expr('matrix.stage'));
+  assert.equal(primary.with.directory,expr('steps.dotnet.outputs.diagnostics_dir'));
+  assert.equal(primary.with.source_commit,expr('needs.plan.outputs.source_commit'));
+  assert.ok(j.quality.steps.indexOf(primary)<j.quality.steps.indexOf(alias),'immutable upload must precede compatibility export');
   assert.deepEqual(j.gate.needs,['config','plan','quality','report']);
 });
 test('Manual validation is hosted only and does not create a release or auto-trigger',()=>{
