@@ -136,11 +136,12 @@ def execute(root,diag,temp,o,run=invoke,platform=None):
     editable="."+("["+ ",".join(dep)+"]" if dep else "")
     if not step([python,"-m","pip","install","-e",editable],"install-dependencies"):
         return tests,rows,methods,errors
-    if cover and not step([python,"-m","pip","install","radon==6.0.1"],"install-radon"):
-        return tests,rows,methods,errors
     if not browser:
         for enabled,cmd,label in ((o["lint"],["ruff","check","."],"ruff-lint"),(o["format_check"],["ruff","format","--check","."],"ruff-format"),(o["type_check"],["mypy"],"mypy")):
-            if boolean(enabled):step([python,"-m"]+cmd,label)
+            if boolean(enabled) and not step([python,"-m"]+cmd,label):
+                return tests,rows,methods,errors
+    if cover and not step([python,"-m","pip","install","radon==6.0.1"],"install-radon"):
+        return tests,rows,methods,errors
     if browser and not step([python,"-m","playwright","install","chromium"],"install-chromium"):
         return tests,rows,methods,errors
     raw=diag/"raw";raw.mkdir(parents=True,exist_ok=True)
@@ -153,6 +154,9 @@ def execute(root,diag,temp,o,run=invoke,platform=None):
     step(args,"pytest-browser" if browser else "pytest")
     try:tests.append(dict(report="raw/tests.xml",**junit(report)))
     except (ValueError,TypeError,OSError,ET.ParseError) as exc:errors.append("JUnit gate unavailable: "+str(exc))
+    # Preserve the failing test's raw logs/reports; skip expensive metrics, validation and packaging.
+    if errors:
+        return tests,rows,methods,errors
     if cover:
         metric_output=raw/"metrics.json"
         metric_config=temp/"metrics-config.json"
@@ -166,7 +170,8 @@ def execute(root,diag,temp,o,run=invoke,platform=None):
             require(bool(rows) and bool(methods),"Missing coverage/function metrics")
         except (ValueError,KeyError,TypeError,OSError) as exc:errors.append("Quality metrics unavailable: "+str(exc))
     if not browser and not errors:
-        if validation:step(hook(validation,python,stage),"validation")
+        if validation and not step(hook(validation,python,stage),"validation"):
+            return tests,rows,methods,errors
         if boolean(o["build_wheel"]):
             wheel=diag/"wheel";wheel.mkdir(exist_ok=True)
             if step([python,"-m","pip","wheel","--no-deps","--wheel-dir",wheel,"."],"wheel"):
