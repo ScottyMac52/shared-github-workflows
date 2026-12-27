@@ -6,7 +6,21 @@ const {config,authorize,targetMatrix,actualTarget,sameSource}=require('./policy.
 const {qualityProof,reportTarget,aggregate}=require('./evidence.cjs');
 const {nodeRuntime,makeInvoker,transaction,status}=require('./transaction.cjs');
 const env=process.env;
-const o=Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('INPUT_')).map(([k,v])=>[k.slice(6).toLowerCase(),v]));
+const contract=require('../../../contracts/v1.json'),spec=contract.workflows['v1-deploy-service.yml'];
+const definitions=Object.assign({},...spec.sets.map(k=>contract.inputSets[k]),spec.inputs);
+const internals=Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('INPUT_')).map(([k,v])=>[k.slice(6).toLowerCase(),v]));
+let o;
+function readOptions(){
+  const input=JSON.parse(internals.configuration);
+  assert(input&&typeof input==='object'&&!Array.isArray(input)&&Object.keys(input).length===Object.keys(definitions).length,'Invalid deploy contract configuration');
+  const normalized={};
+  for(const [key,def] of Object.entries(definitions)){
+    assert(Object.hasOwn(input,key)&&typeof input[key]===def.type,'Invalid typed input: '+key);
+    normalized[key]=String(input[key]);
+  }
+  // Workflow runtime inputs cannot override contract inputs.
+  return {...internals,...normalized};
+}
 function out(k,v){
   const s=typeof v==='string'?v:JSON.stringify(v);assert(!/[\r\n]/.test(s),'Invalid output');fs.appendFileSync(env.GITHUB_OUTPUT,k+'='+s+'\n');
 }
@@ -29,6 +43,7 @@ function checkout(){
   assert(fs.realpathSync(root)===root,'Checkout path mismatch');return root;
 }
 function main(){
+  o=readOptions();
   const cfg=config(o);
   if(o.operation==='plan'){
     hosted();
