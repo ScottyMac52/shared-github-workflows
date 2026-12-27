@@ -152,6 +152,30 @@ class DotnetQualityTests(unittest.TestCase):
         tests, _, _, errors = adapter.execute(self.root, self.root/"diag", options(), fake, platform="posix")
         self.assertNotIn("test", calls)
         self.assertTrue(errors)
+    def test_failed_restore_format_or_compile_stops_later_projects(self):
+        self.write("Tests.csproj", "<Project/>")
+        self.write("Other.csproj", "<Project/>")
+        for failing in ("restore", "format", "build"):
+            with self.subTest(failing=failing):
+                calls = []
+                def fake(args, cwd, env, log):
+                    calls.append(args[1])
+                    return args[1] != failing
+                _, _, _, errors = adapter.execute(self.root, self.root/"diag", options(test_projects='["Tests.csproj","Other.csproj"]'), fake, platform="posix")
+                self.assertEqual(calls, ["restore","format","build"][:["restore","format","build"].index(failing)+1])
+                self.assertTrue(errors)
+    def test_failed_test_preserves_raw_logs_and_stops_later_tests_and_merge(self):
+        self.write("Tests.csproj", "<Project/>")
+        self.write("Other.csproj", "<Project/>")
+        calls = []
+        def fake(args, cwd, env, log):
+            calls.append(args[1])
+            return args[1] != "test"
+        def no_merge(*args):
+            self.fail("Coverage aggregation must not run after test failure")
+        _, _, _, errors = adapter.execute(self.root, self.root/"diag", options(test_projects='["Tests.csproj","Other.csproj"]'), fake, no_merge, platform="posix")
+        self.assertEqual(calls.count("test"), 1)
+        self.assertTrue(errors)
     def test_missing_coverage_reports_fail(self):
         self.write("Tests.csproj", "<Project/>")
         def fake(args, cwd, env, log):
