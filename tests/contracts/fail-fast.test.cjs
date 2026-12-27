@@ -6,6 +6,7 @@ const expr=s=>'$'+'{{ '+s+' }}';
 test('all build adapters fail fast, skip normal aggregation after failure and retain failing job diagnostics',()=>{
   for(const stack of ['dotnet','python','node']){
     const jobs=load('v1-'+stack+'-ci.yml').jobs;
+    assert.equal(jobs.plan.with.planning_runner,expr('inputs.planning_runner'));
     assert.equal(jobs.plan.needs,undefined);assert.equal(jobs.config.needs,'plan');
     assert.deepEqual(jobs.quality.needs,['config','plan']);
     assert.equal(jobs.quality.strategy['fail-fast'],true);

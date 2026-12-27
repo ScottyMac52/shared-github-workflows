@@ -122,7 +122,6 @@ jobs:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
           default_branch: ${{ inputs.default_branch }}
-      planning_runner: ${{ inputs.planning_runner }}
           node_version: ${{ inputs.node_version }}
           install_mode: ${{ inputs.install_mode }}
           test_profile: ${{ inputs.test_profile }}
@@ -142,6 +141,7 @@ jobs:
     uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@e4d80a25f67e9b042780e9d7a7b26ec6cc2ef9b7
     with:
       default_branch: ${{ inputs.default_branch }}
+      planning_runner: ${{ inputs.planning_runner }}
       linux_runner: ${{ inputs.linux_runner }}
       windows_runner: ${{ inputs.windows_runner }}
       pr_runner_policy: ${{ inputs.pr_runner_policy }}
