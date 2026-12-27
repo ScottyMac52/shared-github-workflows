@@ -42,7 +42,7 @@ test('manual validation cannot publish or sign or use persistent runners',()=>{
 test('published manifest no-op is default-off and exposed only in hosted read-only identity',()=>{
   const w=load('.github/workflows/v1-release-identity.yml');
   assert.equal(w.on.workflow_call.inputs.skip_published_manifest.default,false);
-  assert.equal(w.jobs.identity['runs-on'],'ubuntu-latest');
+  assert.equal(w.jobs.identity['runs-on'],e('fromJSON(inputs.control_plane_runner)'));
   assert.deepEqual(w.permissions,{contents:'read'});
   assert.equal(w.jobs.identity.steps.find(s=>s.id==='identity').with.skip_published_manifest,e('inputs.skip_published_manifest'));
   assert.equal(w.jobs.identity.outputs.already_published,e('steps.identity.outputs.already_published'));

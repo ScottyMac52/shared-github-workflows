@@ -28,7 +28,7 @@ test('Phase 1B public workflow exactly implements proposed typed inputs and outp
 test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload and required gate',()=>{
   const w=load('.github/workflows/v1-dotnet-ci.yml'),j=w.jobs,q=j.quality;
   assert.match(j.plan.uses,/\/v1-ci-plan\.yml@[a-f0-9]{40}$/);
-  assert.equal(j.config['runs-on'],'ubuntu-latest');
+  assert.equal(j.config['runs-on'],expr('fromJSON(needs.plan.outputs.control_runner)'));
   assert.deepEqual(q.needs,['config','plan']);
   assert.equal(q.if,expr('needs.plan.outputs.source_commit == inputs.source_commit'));
   assert.equal(q.strategy['fail-fast'],true);
@@ -39,7 +39,7 @@ test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload 
   const u=q.steps.find(s=>s.name?.includes('Upload stage diagnostics'));
   assert.match(u.uses,/\/upload-ci-artifact@[a-f0-9]{40}$/);
   assert.ok(u.if.includes('always()'));
-  assert.equal(j.report['runs-on'],'ubuntu-latest');
+  assert.equal(j.report['runs-on'],expr('fromJSON(needs.plan.outputs.control_runner)'));
   assert.equal(j.gate.if,expr('always() && !cancelled()'));
   assert.match(j.gate.uses,/\/v1-quality-gate\.yml@[a-f0-9]{40}$/);
   assert.deepEqual(j.gate.needs,JSON.parse(j.gate.with.required_stages));
@@ -47,7 +47,7 @@ test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload 
   for(const id of ['config','quality','report']) {
     const s=j[id].steps.find(s=>s.uses?.includes('/dotnet-quality@'));
     assert.match(s.uses,/@[a-f0-9]{40}$/);
-    assert.equal(s.uses,j.config.steps[1].uses);
+    assert.equal(s.uses,j.config.steps.find(s=>s.with?.operation==='validate').uses);
   }
   assert.ok(!q['continue-on-error']);
   assert.ok(!w.on.workflow_call.secrets);

@@ -144,7 +144,7 @@
       "permission": "read",
       "sets": [
         "runner",
-        "prPolicy"
+        "authorizedPrPolicy"
       ],
       "inputs": {
         "version_policy": {
@@ -187,6 +187,11 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        "control_plane_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [
@@ -325,6 +330,11 @@
           "required": false,
           "default": "",
           "format": "runner-json"
+        },
+        "planning_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [
@@ -482,6 +492,11 @@
           "required": false,
           "default": "",
           "format": "runner-json"
+        },
+        "planning_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [
@@ -606,6 +621,11 @@
           "required": false,
           "default": "node-ci",
           "format": "nonempty"
+        },
+        "planning_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [
@@ -762,6 +782,11 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "control_plane_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [
@@ -1189,6 +1214,11 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "control_plane_runner": {
+          "type": "string",
+          "required": false,
+          "default": "\"ubuntu-latest\""
         }
       },
       "outputs": [

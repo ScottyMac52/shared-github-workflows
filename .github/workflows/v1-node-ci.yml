@@ -2,6 +2,10 @@ name: V1 Node.js CI
 on:
   workflow_call:
     inputs:
+      planning_runner:
+        description: Previously verified Linux control runner JSON; hosted bootstrap by default
+        type: string
+        default: '"ubuntu-latest"'
       default_branch:
         type: string
         required: false
@@ -102,17 +106,23 @@ permissions:
 jobs:
   config:
     name: Validate Node.js contract
-    runs-on: ubuntu-latest
+    needs: plan
+    runs-on: ${{ fromJSON(needs.plan.outputs.control_runner) }}
     timeout-minutes: 5
     steps:
+      - name: Prepare self-hosted Linux control tools
+        if: runner.environment == 'self-hosted'
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@6bbdf2bac9507f4b64005b23b884d62956e1b72d
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
           default_branch: ${{ inputs.default_branch }}
+      planning_runner: ${{ inputs.planning_runner }}
           node_version: ${{ inputs.node_version }}
           install_mode: ${{ inputs.install_mode }}
           test_profile: ${{ inputs.test_profile }}
@@ -129,8 +139,7 @@ jobs:
           allow_release_runners: ${{ inputs.allow_release_runners }}
           artifact_prefix: ${{ inputs.artifact_prefix }}
   plan:
-    needs: config
-    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@67dc6abea875361eef838b2e994986fdac899d71
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@e4d80a25f67e9b042780e9d7a7b26ec6cc2ef9b7
     with:
       default_branch: ${{ inputs.default_branch }}
       linux_runner: ${{ inputs.linux_runner }}
@@ -155,7 +164,7 @@ jobs:
       cancel-in-progress: ${{ fromJSON(needs.plan.outputs.cancel_in_progress) }}
     steps:
       - id: source
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: checkout
           token: ${{ github.token }}
@@ -173,7 +182,7 @@ jobs:
       - name: Verify portable Windows provider runtime
         if: ${{ runner.os == 'Windows' }}
         id: portable
-        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           version: '3.12.10'
       - name: Set up project Node runtime
@@ -183,7 +192,7 @@ jobs:
           package-manager-cache: false
       - name: Execute fixed Node.js quality profile
         id: node
-        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -212,7 +221,7 @@ jobs:
           artifact_prefix: ${{ inputs.artifact_prefix }}
       - name: Upload stage diagnostics
         if: ${{ always() && !cancelled() && steps.node.outputs.diagnostics_dir != '' }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           name: ${{ inputs.artifact_prefix }}-${{ matrix.stage }}
           directory: ${{ steps.node.outputs.diagnostics_dir }}
@@ -222,23 +231,33 @@ jobs:
     name: Collect Node.js diagnostics
     needs: [config, plan, quality]
     if: ${{ !cancelled() && needs.config.result == 'success' && needs.plan.result == 'success' && needs.quality.result == 'success' && needs.plan.outputs.source_commit == inputs.source_commit }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.control_runner) }}
     timeout-minutes: 20
     outputs:
       coverage_artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
+      - name: Prepare self-hosted Linux control tools
+        if: runner.environment == 'self-hosted'
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@6bbdf2bac9507f4b64005b23b884d62956e1b72d
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
+      - id: report-directory
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        with:
+          operation: report-directory
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: ${{ inputs.artifact_prefix }}-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: node-summary
+          path: ${{ steps.report-directory.outputs.report_directory }}
           merge-multiple: false
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        env:
+          SHARED_CI_SUMMARY_DIRECTORY: ${{ steps.report-directory.outputs.report_directory }}
         with:
           operation: aggregate
           required_stages: ${{ needs.plan.outputs.required_stages }}
@@ -262,7 +281,7 @@ jobs:
       - name: Upload aggregate report
         id: upload
         if: ${{ always() && !cancelled() && steps.aggregate.outputs.diagnostics_dir != '' }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           directory: ${{ steps.aggregate.outputs.diagnostics_dir }}
           name: ${{ inputs.artifact_prefix }}-combined
@@ -272,7 +291,8 @@ jobs:
     name: Required Node.js quality gates
     needs: [config, plan, quality, report]
     if: ${{ always() && !cancelled() }}
-    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@e4d80a25f67e9b042780e9d7a7b26ec6cc2ef9b7
     with:
+      control_runner: ${{ needs.plan.outputs.control_runner || '"ubuntu-latest"' }}
       required_stages: '["config","plan","quality","report"]'
       stage_results: ${{ toJSON(needs) }}

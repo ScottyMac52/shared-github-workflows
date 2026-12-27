@@ -11,7 +11,7 @@ test('Phase 1A entrypoints only accept explicit reusable calls and least privile
   const p=load('.github/workflows/v1-ci-plan.yml'),g=load('.github/workflows/v1-quality-gate.yml');
   assert.deepEqual(Object.keys(p.on),['workflow_call']);assert.deepEqual(Object.keys(g.on),['workflow_call']);
   assert.deepEqual(p.permissions,{contents:'read'});assert.deepEqual(g.permissions,{});
-  assert.equal(p.jobs.plan['runs-on'],'ubuntu-latest');assert.equal(g.jobs.gate['runs-on'],'ubuntu-latest');
+  assert.equal(p.jobs.plan['runs-on'],'${{ fromJSON(inputs.planning_runner) }}');assert.equal(g.jobs.gate['runs-on'],'${{ fromJSON(inputs.control_runner) }}');
   assert.match(p.jobs.plan.steps[0].uses,pin);assert.equal(g.jobs.gate.steps[0].uses,p.jobs.plan.steps[0].uses);
   assert.equal(p.on.workflow_call.inputs.allow_release_runners.default,false);
   for(const v of ['source_commit','source_object','matrix','required_stages','timeout_minutes','retention_days','concurrency','cancel_in_progress'])assert.ok(p.on.workflow_call.outputs[v]);

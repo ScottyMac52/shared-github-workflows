@@ -1,0 +1,7 @@
+# Verified self-hosted control plane
+
+The first source planner defaults to GitHub-hosted to verify ref and actor before allocating persistent runners. Its `control_runner` is the configured Linux runner only for a verified trusted source; otherwise it is hosted. Downstream adapter planners may accept that output as `planning_runner`, repeat source/actor validation, and use the verified control route for contract validation, diagnostic aggregation and required gate. The plan runs before contract validation (cheap source verification), but no build starts without both. When the first plan fails without a route, a tiny required failure gate may use hosted execution; an offline selected self-hosted runner queues rather than silently falling back.
+
+Read-only candidate identity and package preflight can use the prior verified `control_plane_runner` route; runtime checks repeat trust validation before checkout/hook. Sign, publish and install/uninstall acceptance remain on isolated hosted runners. Never pass unverified runner input into a trusted route: use the prior planner output. Isolate PR runners from privileged jobs and enforce runner access outside workflow routing.
+
+Aggregation creates an invocation-unique directory under the runner workspace, validates artifact manifests and cleans up after upload rather than reusing a prior run's fixed download directory. Self-hosted control stages use the same Linux tool preparation as existing builds. Hosted-only consumers retain hosted execution by default.
