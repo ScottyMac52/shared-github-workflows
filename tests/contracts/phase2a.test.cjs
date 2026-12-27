@@ -60,3 +60,20 @@ test('generated release notes are opt-in and wired through preflight and publish
   assert.deepEqual(w.jobs.preflight.permissions,{contents:'read'});
   assert.deepEqual(w.jobs.publish.permissions,{contents:'write'});
 });
+
+test('tag manifest policy is default-strict and wired to every release stage',()=>{
+  const expected=e('inputs.tag_manifest_policy');
+  for(const n of ['v1-release-identity.yml','v1-package-windows.yml','v1-package-core.yml','v1-sign-artifacts.yml','v1-publish-artifacts.yml']){
+    const w=load('.github/workflows/'+n);
+    assert.equal(w.on.workflow_call.inputs.tag_manifest_policy.default,'require-match',n);
+    if(n==='v1-package-windows.yml')assert.equal(w.jobs.package.with.tag_manifest_policy,expected);
+    else for(const job of Object.values(w.jobs)){
+      for(const step of job.steps||[])if(step.uses?.includes('/release-platform@')){
+        assert.equal(step.with.tag_manifest_policy,expected,n);
+      }
+    }
+  }
+  const c=load('.github/workflows/v1-package-candidate.yml');
+  assert.equal(c.jobs.package.with.candidate,true);
+  assert.ok(!c.jobs.package.with.tag_manifest_policy);
+});
