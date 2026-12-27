@@ -96,11 +96,23 @@ function plan(identity, verified, options) {
   if(identity.kind==='pr' && options.prPolicy==='authorized-same-repo' && trusted)
     for(const os of selected) assert((os==='linux'?linux:windows)!==hosted(os),'Authorized PR requires a configured self-hosted '+os+' runner');
   const include=selected.map(os=>({stage:os,os,runner:trusted?(os==='linux'?linux:windows):hosted(os),shell:os==='linux'?'bash':'pwsh'}));
-  if(options.hostedSmoke) include.push({stage:'windows-smoke',os:'windows',runner:hosted('windows'),shell:'pwsh'});
+  // Explicit desktop opt-in: trusted sources use a dedicated interactive runner.
+  // Untrusted PRs and legacy callers retain the hosted smoke route.
+  let smokeRunner=null;
+  if(options.hostedSmoke){
+    smokeRunner=hosted('windows');
+    if(options.interactiveWindowsRunner){
+      const r=runner(options.interactiveWindowsRunner,'windows');
+      const labels=Array.isArray(r)?r:r&&typeof r==='object'?(Array.isArray(r.labels)?r.labels:[r.labels]):[r];
+      assert(r!==hosted('windows') && labels.some(l=>l.toLowerCase()==='interactive') && labels.some(l=>l.toLowerCase()==='self-hosted'),'Interactive smoke requires a self-hosted Windows runner with the interactive label');
+      if(trusted) smokeRunner=r;
+    }
+    include.push({stage:'windows-smoke',os:'windows',runner:smokeRunner,shell:'pwsh'});
+  }
   return {matrix:{include},requiredStages:include.map(x=>x.stage),timeout,retention,
     concurrency:'v1-ci-'+identity.ref, cancelInProgress:!tag, commit:verified.commit,
     // Candidate identity only: no release permission until Phase 2 validates the version and authorization.
-    tagCandidate:tag, trustedRunner:trusted};
+    tagCandidate:tag, trustedRunner:trusted, smokeRunner};
 }
 function gate(required, results) {
   assert(Array.isArray(required) && required.length && required.every(s=>typeof s==='string' && /^[a-z][a-z0-9-]*$/.test(s)) && new Set(required).size===required.length,'Invalid required stages');

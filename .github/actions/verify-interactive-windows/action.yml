@@ -1,0 +1,8 @@
+name: Verify interactive Windows desktop
+description: Fail before desktop smoke work when a self-hosted runner is a service, locked or disconnected.
+runs:
+  using: composite
+  steps:
+    - name: Verify active unlocked Windows session
+      shell: pwsh
+      run: '& "$env:GITHUB_ACTION_PATH/verify.ps1"'

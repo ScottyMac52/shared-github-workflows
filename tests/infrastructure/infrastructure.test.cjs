@@ -72,3 +72,16 @@ test('authorized same-repo public PR requires exact actor, sender and author IDs
   assert.equal(matrix(route(context('unknown',99),o))[0],'ubuntu-latest');
   assert.throws(()=>route(context('alice',10),{...o,trustedActors:'{"alice":"10"}'}),/Invalid trusted PR actor/);
 });
+
+test('trusted interactive smoke route requires dedicated label; external PR retains hosted smoke',()=>{
+  const interactiveWindowsRunner='["self-hosted","Windows","X64","interactive"]';
+  const o={interactiveWindowsRunner};
+  assert.deepEqual(route(branch(),o).smokeRunner,['self-hosted','Windows','X64','interactive']);
+  assert.deepEqual(matrix(route(branch(),o))[2],['self-hosted','Windows','X64','interactive']);
+  assert.equal(route(pr(),o).smokeRunner,'windows-latest');
+  assert.equal(route(branch()).smokeRunner,'windows-latest');
+  assert.equal(route(branch(),{...o,hostedSmoke:false}).smokeRunner,null);
+  assert.throws(()=>route(branch(),{interactiveWindowsRunner:'["self-hosted","Windows","X64"]'}),/interactive label/);
+  assert.throws(()=>route(branch(),{interactiveWindowsRunner:'["windows-latest"]'}),/interactive label/);
+  assert.deepEqual(route(tag(),{...o,allowReleaseRunners:true}).smokeRunner,['self-hosted','Windows','X64','interactive']);
+});

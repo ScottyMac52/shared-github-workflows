@@ -319,6 +319,12 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        "interactive_windows_runner": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "runner-json"
         }
       },
       "outputs": [
@@ -470,6 +476,12 @@
           "required": false,
           "default": ".",
           "format": "nonempty"
+        },
+        "interactive_windows_runner": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "runner-json"
         }
       },
       "outputs": [
