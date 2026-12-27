@@ -56,17 +56,44 @@ function signStates(o){
   assert(o.sign_result==='success','Signing gate did not succeed');
   return o.signing_mode==='required'?['signed']:['signed','unsigned-authorized'];
 }
+// Obtain GitHub-generated notes before draft creation. On an explicitly
+// authorized same-run recovery, retain the previously bound note body instead
+// of re-generating text that could change as other releases/PRs change.
+// selectDraft still independently recomputes and verifies the ownership marker.
+async function publicationNotes(o,id,notes,api,releases,reverify){
+  const generate=o.generate_release_notes??'false';
+  assert(['true','false'].includes(generate),'Invalid generated release notes switch');
+  if(generate==='false')return notes;
+  assert(!o.notes_path&&notes==='','Generated notes cannot be combined with a notes file');
+  assert(Array.isArray(releases),'Invalid release collection');
+  const matches=releases.filter(r=>r.tag_name===id.tag);
+  assert(matches.length<=1,'Multiple releases match tag');
+  if(matches.length){
+    const draft=matches[0];
+    assert(draft.draft===true,'Public release exists; immutable');
+    assert(o.allow_owned_draft_resume==='true'&&draft.name===o.release_name&&draft.target_commitish===id.commit&&typeof draft.body==='string','Existing draft is unrelated or resume is disabled');
+    const suffix=/(?:^|\n\n)<!-- shared-release-v1:[a-f0-9]{64} -->$/.exec(draft.body);
+    assert(suffix,'Existing draft lacks an ownership marker');
+    return draft.body.slice(0,suffix.index);
+  }
+  await reverify();
+  const generated=await api.request('POST','/releases/generate-notes',{tag_name:id.tag,target_commitish:id.commit});
+  assert(generated&&typeof generated.body==='string','Invalid generated release notes response');
+  return generated.body;
+}
 async function publish(o,id,dir,notes,api,reverify){
   requireGates(o,true);assert(id.eligible,'Release identity is not eligible');
   const names=assetNames(o);
   verifyPayload(dir,o,id,names,signStates(o));
   const records=names.all.map(n=>fileRecord(dir,n));
   assert(typeof o.release_name==='string'&&o.release_name.trim()===o.release_name&&o.release_name.length>0&&o.release_name.length<=200&&!/[\r\n]/.test(o.release_name),'Invalid release title');
-  assert(notes.length<=60000&&!notes.includes('<!-- shared-release-v1:'),'Invalid release notes');
+  const releases=await api.list('/releases');
+  notes=await publicationNotes(o,id,notes,api,releases,reverify);
+  assert(typeof notes==='string'&&notes.length<=60000&&!notes.includes('<!-- shared-release-v1:'),'Invalid release notes');
   const m=marker(process.env.GITHUB_REPOSITORY,process.env.GITHUB_RUN_ID,id,records,o.release_name,notes);
   const body=notes+(notes?'\n\n':'')+m;
   const ref='/git/ref/tags/'+encodeURIComponent(id.tag);
-  let draft=selectDraft(await api.list('/releases'),id.tag,m,o.release_name,body,o.allow_owned_draft_resume==='true');
+  let draft=selectDraft(releases,id.tag,m,o.release_name,body,o.allow_owned_draft_resume==='true');
   if(draft){
     assert(draft.target_commitish===id.commit,'Owned draft target differs');
   }

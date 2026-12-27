@@ -149,6 +149,10 @@ inputs:
     description: notes path
     required: false
     default: ""
+  generate_release_notes:
+    description: Generate release notes through GitHub instead of reading a notes file
+    required: false
+    default: "false"
   allow_owned_draft_resume:
     description: allow owned draft resume
     required: false

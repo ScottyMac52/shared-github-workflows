@@ -58,10 +58,11 @@ test('draft never overwrites public or unrelated releases and requires exact upl
   assert.deepEqual(missingAssets([a],records),[]);
   for(const v of [{...a,digest:'bad'},{...a,state:'starter'},{...a,name:'other.zip'}])assert.throws(()=>missingAssets([v],records));
 });
-function apiMock(id,{publicRelease=false,uploadFails=false}={}){
+function apiMock(id,{publicRelease=false,uploadFails=false,generatedBody='Generated changes',generateFails=false}={}){
   const assets=[],calls=[];let draft=publicRelease?{id:5,tag_name:id.tag,draft:false}:null;
-  const api={calls,failUpload:uploadFails,async list(p){return p==='/releases'?draft?[draft]:[]:assets;},
+  const api={calls,failUpload:uploadFails,get draft(){return draft;},async list(p){return p==='/releases'?draft?[draft]:[]:assets;},
     async request(method,p,body){calls.push([method,p]);if(p.startsWith('/git/ref/'))return {object:{sha:id.object,type:'tag'}};
+      if(method==='POST'&&p==='/releases/generate-notes'){assert.deepEqual(body,{tag_name:id.tag,target_commitish:id.commit});if(generateFails)throw Error('notes API failed');return {name:'Generated title',body:generatedBody};}
       if(method==='POST'&&p==='/releases'){draft={...body,id:5};return draft;}
       if(method==='PATCH'){draft={...draft,draft:false,html_url:'https://github.com/example/test/releases/tag/'+id.tag};return draft;}
       return draft;},
@@ -101,4 +102,46 @@ test('required and incomplete signing fail before touching payload',t=>{
   assert.throws(()=>sign({...opts,signing_mode:'required',signing_profile:'authenticode'},id,dir,'',''),/Required signing/);
   assert.throws(()=>sign({...opts,signing_mode:'optional',signing_profile:'authenticode'},id,dir,'certificate',''),/Incomplete signing/);
   assert.equal(verifyPayload(dir,opts,id,assetNames(opts),['accepted']).meta.state,'accepted');
+});
+
+test('generated notes are obtained before draft creation and bound to the exact payload',async t=>{
+  const {dir,names}=fixture(t),api=apiMock(id);
+  await publish({...opts,generate_release_notes:'true'},id,dir,'',api,async()=>{});
+  const gen=api.calls.findIndex(x=>x[1]==='/releases/generate-notes');
+  const create=api.calls.findIndex(x=>x[0]==='POST'&&x[1]==='/releases');
+  assert.ok(gen>=0&&gen<create);
+  const records=names.all.map(n=>fileRecord(dir,n));
+  assert.equal(api.draft.name,opts.release_name);
+  assert.equal(api.draft.body,'Generated changes\n\n'+marker('example/test','42',id,records,opts.release_name,'Generated changes'));
+});
+test('generated notes recover from an owned draft without regenerating or replacing notes/assets',async t=>{
+  const {dir}=fixture(t),api=apiMock(id,{uploadFails:true});
+  const o={...opts,generate_release_notes:'true'};
+  await assert.rejects(publish(o,id,dir,'',api,async()=>{}),/mock upload failed/);
+  const body=api.draft.body;
+  api.failUpload=false;
+  await publish({...o,allow_owned_draft_resume:'true'},id,dir,'',api,async()=>{});
+  assert.equal(api.calls.filter(x=>x[1]==='/releases/generate-notes').length,1);
+  assert.equal(api.calls.filter(x=>x[0]==='POST'&&x[1]==='/releases').length,1);
+  assert.equal(api.draft.body,body);
+});
+test('generated notes reject modified draft notes even with resume enabled',async t=>{
+  const {dir}=fixture(t),api=apiMock(id,{uploadFails:true});
+  const o={...opts,generate_release_notes:'true'};
+  await assert.rejects(publish(o,id,dir,'',api,async()=>{}),/mock upload failed/);
+  api.draft.body=api.draft.body.replace('Generated changes','Modified changes');
+  api.failUpload=false;
+  await assert.rejects(publish({...o,allow_owned_draft_resume:'true'},id,dir,'',api,async()=>{}),/Existing draft is unrelated/);
+  assert.ok(!api.calls.some(x=>x[0]==='PATCH'));
+  assert.equal(api.calls.filter(x=>x[1]==='/releases/generate-notes').length,1);
+});
+test('generated note failures and conflicting inputs never create a draft',async t=>{
+  const {dir}=fixture(t);
+  for(const [setup,updates,notes] of [[{generateFails:true},{},''],[{generatedBody:null},{},''],[{publicRelease:true},{},''],[{}, {notes_path:'release/notes.md'},''],[{}, {},'file notes']]){
+    const api=apiMock(id,setup);
+    await assert.rejects(publish({...opts,generate_release_notes:'true',...updates},id,dir,notes,api,async()=>{}));
+    assert.ok(!api.calls.some(x=>x[0]==='POST'&&x[1]==='/releases'));
+    assert.ok(!api.calls.some(x=>x[0]==='PATCH'));
+    if(setup.publicRelease||updates.notes_path||notes)assert.ok(!api.calls.some(x=>x[1]==='/releases/generate-notes'));
+  }
 });
