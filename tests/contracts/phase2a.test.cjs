@@ -93,3 +93,22 @@ test('post-acceptance evidence is explicit, default-off and verified in the host
   assert.equal(w.jobs['verify-candidate'].steps[0].with['artifact-ids'],e('needs.candidate.outputs.artifact_id'));
   assert.equal(w.jobs['verify-candidate'].steps[0].with['digest-mismatch'],'error');
 });
+
+
+test('packaging provisions an explicit optional SDK on the build runner only',()=>{
+  for(const n of ['v1-package-windows.yml','v1-package-candidate.yml','v1-package-core.yml']){
+    const w=load('.github/workflows/'+n);
+    assert.equal(w.on.workflow_call.inputs.dotnet_version.default,'');
+    if(n!=='v1-package-core.yml')assert.equal(w.jobs.package.with.dotnet_version,e('inputs.dotnet_version'));
+    else {
+      const step=w.jobs.build.steps.find(s=>s.uses?.startsWith('actions/setup-dotnet@'));
+      assert.equal(step.with['dotnet-version'],e('inputs.dotnet_version'));
+      assert.equal(step.if,e("inputs.package_profile == 'dotnet-inno' && inputs.dotnet_version != ''"));
+      assert.equal(step.env.DOTNET_INSTALL_DIR,e('runner.temp')+'/dotnet');
+      assert.ok(w.jobs.build.steps.indexOf(step)<w.jobs.build.steps.findIndex(s=>s.id==='build'));
+      assert.ok(!w.jobs.accept.steps.some(s=>s.uses?.startsWith('actions/setup-dotnet@')));
+    }
+  }
+  const v=load('.github/workflows/validate-v1-release.yml');
+  assert.equal(v.jobs.candidate.with.dotnet_version,'10.0.x');
+});
