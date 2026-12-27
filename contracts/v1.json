@@ -758,6 +758,11 @@
           "format": "repo-path",
           "default": ""
         },
+        "generate_release_notes": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        },
         "allow_owned_draft_resume": {
           "type": "boolean",
           "required": false,
