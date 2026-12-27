@@ -148,7 +148,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@cc9d19e72833d9bd6a2ec37677a18db5ec93979f
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -228,7 +228,7 @@ jobs:
           version: ${{ inputs.python_windows_version }}
       - name: Execute fixed Python quality profile
         id: python
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@cc9d19e72833d9bd6a2ec37677a18db5ec93979f
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -289,7 +289,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647b4496b3b72d74f4a730021c304356e9d0ac9e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@cc9d19e72833d9bd6a2ec37677a18db5ec93979f
         with:
           operation: aggregate
           required_stages: ${{ needs.plan.outputs.required_stages }}

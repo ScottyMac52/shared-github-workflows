@@ -123,11 +123,13 @@ def _root_name(path):
     require(0 < len(data) <= 256 * 1024 * 1024 and b"<!DOCTYPE" not in data.replace(b"\x00",b"").upper() and b"<!ENTITY" not in data.replace(b"\x00",b"").upper(), "Unsafe JUnit XML")
     return ET.fromstring(data).tag.rsplit("}",1)[-1]
 
-def publish(directory, stage, tests, coverage, functions, errors, summary=None):
-    directory.mkdir(parents=True, exist_ok=True)
-    data = dict(stage=stage, passed=not errors, tests=tests, coverage=coverage, methods=functions, errors=errors)
-    (directory / "quality.json").write_text(json.dumps(data, indent=2, allow_nan=False), encoding="utf-8")
-    esc = lambda x: html.escape(str(x)).replace("|","&#124;").replace("\r"," ").replace("\n"," ")
+def _summary_text(value):
+    return str(value).replace("\r", " ").replace("\n", " ")
+
+def _markdown_cell(value):
+    return html.escape(_summary_text(value)).replace("|", "&#124;")
+
+def _format_summary(stage, tests, coverage, functions, errors, esc):
     md=[f"## Python quality: {esc(stage)} — {'PASS' if not errors else 'FAIL'}","",
         "| Test report | Executed | Passed | Failed |","|---|---:|---:|---:|"]
     md += ["| "+" | ".join(esc(r[k]) for k in ("report","executed","passed","failed"))+" |" for r in tests]
@@ -139,13 +141,21 @@ def publish(directory, stage, tests, coverage, functions, errors, summary=None):
            "| File/function | CRAP |","|---|---:|"]
     md += [f'| {esc(r["file"])}:{r["line_number"]} {esc(r["function"])} | {r["crap"]:.4f} |' for r in functions[:20]]
     md += ["","### Failures"]+["- "+esc(e) for e in errors[:100]] if errors else []
-    markdown="\n".join(md)+"\n"
+    return "\n".join(md)+"\n"
+
+def publish(directory, stage, tests, coverage, functions, errors, summary=None):
+    directory.mkdir(parents=True, exist_ok=True)
+    data = dict(stage=stage, passed=not errors, tests=tests, coverage=coverage, methods=functions, errors=errors)
+    (directory / "quality.json").write_text(json.dumps(data, indent=2, allow_nan=False), encoding="utf-8")
+    markdown = _format_summary(stage, tests, coverage, functions, errors, _markdown_cell)
+    # HTML is a separate output context: escape raw summary text exactly once.
+    html_summary = html.escape(_format_summary(stage, tests, coverage, functions, errors, _summary_text))
     (directory/"QualityGateSummary.md").write_text(markdown,encoding="utf-8")
     if summary:
         with Path(summary).open("a",encoding="utf-8") as stream:stream.write(markdown)
     rows = "".join("<tr>"+"".join("<td>"+html.escape(str(v))+"</td>" for v in (r["file"],r["line_number"],r["function"],r["complexity"],f'{r["line"]:.2f}',f'{r["crap"]:.4f}'))+"</tr>" for r in functions)
     (directory/"index.html").write_text('<!doctype html><meta charset=utf-8><title>Python quality</title><style>body{font:15px system-ui;margin:2rem}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:.5rem}</style>'
-        f'<h1>Python quality: {html.escape(stage)}</h1><pre>{html.escape(markdown)}</pre><h2>Function CRAP</h2><table><tr><th>File</th><th>Line</th><th>Function</th><th>Complexity</th><th>Coverage %</th><th>CRAP</th></tr>{rows}</table>',encoding="utf-8")
+        f'<h1>Python quality: {html.escape(stage)}</h1><pre>{html_summary}</pre><h2>Function CRAP</h2><table><tr><th>File</th><th>Line</th><th>Function</th><th>Complexity</th><th>Coverage %</th><th>CRAP</th></tr>{rows}</table>',encoding="utf-8")
 
 def main():
     from radon.visitors import ComplexityVisitor

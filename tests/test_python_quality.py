@@ -102,10 +102,23 @@ class PythonQualityTests(unittest.TestCase):
         self.assertEqual(adapter.hook(Path("test.py"),Path("isolated-python"),"linux")[0],Path("isolated-python"))
         with self.assertRaises(ValueError):adapter.hook(Path("run.sh"),Path("python.exe"),"windows")
     def test_summary_escapes_untrusted_content(self):
-        metrics.publish(self.root/"report","linux",[],[],[],["<script>bad</script>"])
-        page=(self.root/"report/index.html").read_text()
-        self.assertIn("&lt;script&gt;",page);self.assertNotIn("<script>bad",page)
-        self.assertFalse(json.loads((self.root/"report/quality.json").read_text())["passed"])
+        error = "<script>bad</script> & | &lt;literal&gt;"
+        report = self.root / "report"
+        step_summary = self.root / "summary.md"
+        metrics.publish(report, "linux", [], [], [], [error], summary=step_summary)
+        page = (report / "index.html").read_text(encoding="utf-8")
+        markdown = (report / "QualityGateSummary.md").read_text(encoding="utf-8")
+        expected_html = "&lt;script&gt;bad&lt;/script&gt; &amp; | &amp;lt;literal&amp;gt;"
+        expected_markdown = expected_html.replace(" | ", " &#124; ")
+        self.assertIn(expected_html, page)
+        self.assertNotIn("<script>bad", page)
+        self.assertNotIn("&amp;lt;script", page)
+        self.assertIn(expected_markdown, markdown)
+        self.assertNotIn("<script>bad", markdown)
+        self.assertEqual(step_summary.read_text(encoding="utf-8"), markdown)
+        data = json.loads((report / "quality.json").read_text(encoding="utf-8"))
+        self.assertFalse(data["passed"])
+        self.assertEqual(data["errors"], [error])
 
 if __name__=="__main__":
     unittest.main()
