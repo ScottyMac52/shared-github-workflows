@@ -97,6 +97,10 @@ inputs:
     description: non installer paths
     required: false
     default: ""
+  allow_trusted_candidate_runners:
+    description: Opt in to configured persistent Windows build runners for verified trusted default-branch candidates only
+    required: false
+    default: "false"
   allow_release_runners:
     description: allow release runners
     required: false
