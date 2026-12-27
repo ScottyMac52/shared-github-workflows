@@ -21,15 +21,6 @@
         "required": false,
         "default": "",
         "format": "runner-json"
-      },
-      "pr_runner_policy": {
-        "type": "string",
-        "required": false,
-        "default": "all-hosted",
-        "enum": [
-          "all-hosted",
-          "untrusted-hosted"
-        ]
       }
     },
     "source": {
@@ -117,6 +108,34 @@
           "result": true
         }
       }
+    },
+    "prPolicy": {
+      "pr_runner_policy": {
+        "type": "string",
+        "required": false,
+        "default": "all-hosted",
+        "enum": [
+          "all-hosted",
+          "untrusted-hosted"
+        ]
+      }
+    },
+    "authorizedPrPolicy": {
+      "pr_runner_policy": {
+        "type": "string",
+        "required": false,
+        "default": "all-hosted",
+        "enum": [
+          "all-hosted",
+          "untrusted-hosted",
+          "authorized-same-repo"
+        ]
+      },
+      "trusted_pr_actors": {
+        "type": "string",
+        "required": false,
+        "default": "{}"
+      }
     }
   },
   "workflows": {
@@ -124,7 +143,8 @@
       "stage": "identity",
       "permission": "read",
       "sets": [
-        "runner"
+        "runner",
+        "prPolicy"
       ],
       "inputs": {
         "version_policy": {
@@ -183,6 +203,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "authorizedPrPolicy",
         "source",
         "gates"
       ],
@@ -312,6 +333,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "authorizedPrPolicy",
         "source",
         "gates"
       ],
@@ -462,6 +484,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "authorizedPrPolicy",
         "source"
       ],
       "inputs": {
@@ -585,6 +608,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "prPolicy",
         "release"
       ],
       "inputs": {
@@ -744,6 +768,7 @@
       "permission": "write",
       "sets": [
         "runner",
+        "prPolicy",
         "release"
       ],
       "inputs": {
@@ -902,6 +927,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "prPolicy",
         "release"
       ],
       "inputs": {
@@ -1018,6 +1044,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "authorizedPrPolicy",
         "source",
         "quality"
       ],
@@ -1167,6 +1194,7 @@
       "permission": "read",
       "sets": [
         "runner",
+        "prPolicy",
         "release"
       ],
       "inputs": {
