@@ -92,6 +92,34 @@ class DotnetQualityTests(unittest.TestCase):
     def test_xml_entities_rejected(self):
         with self.assertRaises(ValueError):
             quality.document(self.write("bad.xml", '<!DOCTYPE coverage [<!ENTITY x "hi">]><coverage>&x;</coverage>'), "coverage")
+    def test_reportgenerator_cobertura_declaration_is_removed_without_resolution(self):
+        declaration = '<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">'
+        prolog = '<?xml version="1.0" encoding="utf-8"?>'
+        for newline in ("\n", "\r\n"):
+            for bom in (b"", b"\xef\xbb\xbf"):
+                for rate, expected in (("1", True), ("0.79", False)):
+                    with self.subTest(newline=newline, bom=bom, rate=rate):
+                        p = self.root / "Cobertura.xml"
+                        p.write_bytes(bom + newline.join((prolog, declaration, cobertura(line=rate))).encode("utf-8"))
+                        rows, errors = quality.assembly_coverage(p, ["Example"], 80, 80)
+                        self.assertEqual(rows[0]["passed"], expected)
+                        self.assertEqual(bool(errors), not expected)
+                        with self.assertRaises(ValueError):
+                            quality.document(p, "coverage")
+
+    def test_cobertura_rejects_other_dtds_and_entities(self):
+        allowed = '<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">'
+        for declaration in (
+            '<!DOCTYPE coverage SYSTEM "file:///secret">',
+            '<!DOCTYPE coverage SYSTEM "https://example.invalid/coverage.dtd">',
+            '<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd" [<!ENTITY x "bad">]>',
+            '<!DOCTYPE coverage [<!ENTITY x SYSTEM "file:///secret">]>',
+            allowed + '\n<!DOCTYPE coverage SYSTEM "file:///secret">',
+            allowed + '\n<!ENTITY x "bad">',
+        ):
+            with self.subTest(declaration=declaration), self.assertRaises(ValueError):
+                quality.assembly_coverage(self.write("Cobertura.xml", declaration + "\n" + cobertura()), ["Example"], 80, 80)
+
     def test_multiple_projects_separate_reports_and_gate(self):
         self.write("Tests.csproj", "<Project/>")
         self.write("Other.csproj", "<Project/>")
