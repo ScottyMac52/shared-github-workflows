@@ -52,6 +52,7 @@ jobs:
       package_profile: scripted
       package_script: tests/release-fixture/package.ps1
       acceptance_script: tests/release-fixture/accept.ps1
+      acceptance_evidence_path: dist/TEST-EVIDENCE.json
       project_name: BIFROST VECTOR
       installer_output_dir: dist
       non_installer_paths: '["dist/app.zip"]'
@@ -60,3 +61,36 @@ jobs:
       retention_days: 3
       timeout_minutes: 15
       allow_release_runners: false
+  verify-candidate:
+    name: Verify accepted receipt and checksums (no release)
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          path: candidate
+          digest-mismatch: error
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify accepted evidence is included in final checksums
+        shell: python
+        run: |
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          root = Path("candidate")
+          receipt = json.loads((root / "TEST-EVIDENCE.json").read_text(encoding="utf-8"))
+          metadata = json.loads((root / "release-metadata.json").read_text(encoding="utf-8"))
+          assert metadata["state"] == "accepted"
+          assert receipt["sourceCommit"] == os.environ["GITHUB_SHA"] == metadata["commit"]
+          assert receipt["version"] == metadata["version"]
+          assert receipt["checks"]
+          checksums = dict((name, digest) for digest, name in
+                           (line.split("  ", 1) for line in (root / "SHA256SUMS.txt").read_text().splitlines()))
+          assert set(checksums) == {"app.zip", metadata["installer"], "TEST-EVIDENCE.json"}
+          for name, digest in checksums.items():
+              assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest, name
