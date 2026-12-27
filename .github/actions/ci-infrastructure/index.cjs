@@ -27,8 +27,8 @@ function main(){
   const server=env.GITHUB_SERVER_URL;
   assert(server==='https://github.com','Unsupported GitHub server');
   const ctx={event:JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8')),repository:env.GITHUB_REPOSITORY,
-    eventName:env.GITHUB_EVENT_NAME,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,actor:env.GITHUB_ACTOR,triggeringActor:env.GITHUB_TRIGGERING_ACTOR};
-  const identity=identify(ctx,input('default_branch'));
+    eventName:env.GITHUB_EVENT_NAME,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,actor:env.GITHUB_ACTOR,actorId:env.GITHUB_ACTOR_ID,triggeringActor:env.GITHUB_TRIGGERING_ACTOR};
+  const identity=identify(ctx,input('default_branch'),input('trusted_pr_actors'));
   const token=input('token');assert(token,'Read token required');
   const expected=mode==='checkout'?sha(input('source_commit')):'';
   const v=verifySource({identity,remote:server+'/'+ctx.repository+'.git',token,server,tempRoot:env.RUNNER_TEMP,workspace:env.GITHUB_WORKSPACE,checkout:mode==='checkout',expectedCommit:expected,expectedObject:mode==='checkout'?sha(input('source_object')):''});

@@ -15,7 +15,7 @@ const branch=(ref='main',eventName='push')=>({...baseline,ref:'refs/heads/'+ref,
 const pr=(changes={})=>({...baseline,ref:'refs/pull/12/merge',eventName:'pull_request',event:{repository,number:12,pull_request:{head:{repo:{full_name:repo},sha:commit},base:{repo:{full_name:repo},ref:'main'},user:{login:'alice'},author_association:'MEMBER',...changes}}});
 const tag=()=>({...baseline,ref:'refs/tags/v1.0.0',eventName:'push',event:{repository,ref:'refs/tags/v1.0.0',before:'0'.repeat(40),after:obj,created:true,deleted:false,forced:false}});
 const opts={os:'both',prPolicy:'all-hosted',linuxRunner:'["self-hosted","Linux","X64"]',windowsRunner:'{"group":"release","labels":["self-hosted","Windows","X64"]}',hostedSmoke:true,allowReleaseRunners:false,timeout:30,retention:7};
-const route=(ctx,o={},v={})=>{const i=identify(ctx,'main');return plan(i,{commit,ref:i.ref,onDefault:true,...v},{...opts,...o});};
+const route=(ctx,o={},v={})=>{const i=identify(ctx,'main',o.trustedActors);return plan(i,{commit,ref:i.ref,onDefault:true,...v},{...opts,...o});};
 const matrix=p=>p.matrix.include.map(x=>x.runner);
 test('trusted main selects OS-specific labels and separate hosted smoke',()=>{const p=route(branch());assert.deepEqual(matrix(p),[['self-hosted','Linux','X64'],{group:'release',labels:['self-hosted','Windows','X64']},'windows-latest']);assert.deepEqual(p.matrix.include.map(x=>x.shell),['bash','pwsh','pwsh']);});
 test('public PR always hosted, including opt-in',()=>assert.deepEqual(matrix(route(pr(),{prPolicy:'untrusted-hosted'})),['ubuntu-latest','windows-latest','windows-latest']));
@@ -55,3 +55,20 @@ for(const format of ['sha1','sha256']) test('real Git '+format+' branch, adverti
 test('artifact manifest preserves hashes, sizes and immutable attempt names',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'artifact-'));try{fs.mkdirSync(path.join(root,'results'));fs.writeFileSync(path.join(root,'results','test.xml'),'abc');const a=artifact({root,relative:'results',name:'quality-linux',runId:'12',attempt:'2',retention:7,commit});assert.equal(a.name,'quality-linux-12-2');assert.equal(a.manifest.files[0].sha256,'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');assert.equal(a.manifest.files[0].size,3);assert.throws(()=>artifact({root,relative:'results',name:'quality-linux',runId:'12',attempt:'2',retention:7,commit}),/Reserved/);assert.throws(()=>artifact({root,relative:'../results',name:'quality-linux',runId:'12',attempt:'2',retention:7,commit}),/Unsafe/);}finally{fs.rmSync(root,{recursive:true,force:true});}});
 test('missing and hidden artifact files fail closed',()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'artifact-'));try{fs.mkdirSync(path.join(root,'results'));const args={root,relative:'results',name:'quality',runId:'1',attempt:'1',retention:0,commit};assert.throws(()=>artifact(args),/no files/);fs.writeFileSync(path.join(root,'results','.hidden'),'test');assert.throws(()=>artifact(args),/Unsafe/);}finally{fs.rmSync(root,{recursive:true,force:true});}});
 
+
+test('authorized same-repo public PR requires exact actor, sender and author IDs; no fallback',()=>{
+  const identities='{"alice":10,"builder[bot]":20}';
+  const o={prPolicy:'authorized-same-repo',trustedActors:identities};
+  const context=(login,id)=>{const p=pr({user:{login,id},head:{repo:{full_name:repo,id:7},sha:commit},base:{repo:{full_name:repo,id:7},ref:'main'}});p.event.repository={...repository,id:7};p.event.sender={login,id};p.actor=login;p.actorId=String(id);p.triggeringActor=login;return p;};
+  for(const [login,id] of [['alice',10],['builder[bot]',20]]) {
+    const p=context(login,id);
+    assert.deepEqual(matrix(route(p,o))[0],['self-hosted','Linux','X64']);
+    assert.equal(matrix(route(p,{...o,prPolicy:'all-hosted'}))[0],'ubuntu-latest');
+    assert.throws(()=>route(p,{...o,linuxRunner:''}),/configured self-hosted/);
+  }
+  for(const mutate of [p=>p.event.pull_request.head.repo.id=8,p=>p.event.pull_request.head.repo.full_name='fork/project',p=>p.event.pull_request.base.ref='feature',p=>p.event.pull_request.user.id=99,p=>p.event.sender.id=99,p=>p.actorId='99',p=>p.triggeringActor='unknown',p=>p.actor='unknown']) {
+    const p=context('alice',10);mutate(p);assert.equal(matrix(route(p,o))[0],'ubuntu-latest');
+  }
+  assert.equal(matrix(route(context('unknown',99),o))[0],'ubuntu-latest');
+  assert.throws(()=>route(context('alice',10),{...o,trustedActors:'{"alice":"10"}'}),/Invalid trusted PR actor/);
+});

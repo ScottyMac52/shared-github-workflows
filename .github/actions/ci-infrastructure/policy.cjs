@@ -33,7 +33,21 @@ function integer(value,min,max,label) {
   assert(Number.isInteger(value) && value>=min && value<=max, 'Invalid '+label);
   return value;
 }
-function identify(ctx, defaultBranch) {
+// Only GitHub-delivered event identities are considered. A login alone is not enough.
+function authorizedPullRequest(ctx, defaultBranch, actorJson) {
+  let actors;
+  try { actors=JSON.parse(actorJson||'{}'); } catch { fail('Invalid trusted PR actor JSON'); }
+  assert(actors && typeof actors==='object' && !Array.isArray(actors),'Trusted PR actors must be a login-to-ID object');
+  const entries=Object.entries(actors);
+  assert(entries.length<=32 && entries.every(([login,id])=>/^[a-z0-9][a-z0-9-]*(?:\[bot\])?$/.test(login) && Number.isSafeInteger(id) && id>0) && new Set(entries.map(([,id])=>id)).size===entries.length,'Invalid trusted PR actor entries');
+  const known=(login,id)=>typeof login==='string' && Object.hasOwn(actors,login.toLowerCase()) && actors[login.toLowerCase()]===id;
+  const e=ctx.event, pr=e.pull_request;
+  return Number.isSafeInteger(e.repository.id) && pr.head?.repo?.id===e.repository.id && pr.base?.repo?.id===e.repository.id &&
+    pr.head.repo.full_name?.toLowerCase()===ctx.repository.toLowerCase() && pr.base.ref===defaultBranch &&
+    known(pr.user?.login,pr.user?.id) && known(e.sender?.login,e.sender?.id) &&
+    known(ctx.actor,Number(ctx.actorId)) && typeof ctx.triggeringActor==='string' && Object.hasOwn(actors,ctx.triggeringActor.toLowerCase());
+}
+function identify(ctx, defaultBranch, trustedPrActors='{}') {
   refPart(defaultBranch);
   const e=ctx.event, repository=ctx.repository;
   assert(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository), 'Invalid repository');
@@ -42,14 +56,15 @@ function identify(ctx, defaultBranch) {
   const expected=sha(ctx.sha);
   const bot = [ctx.actor,ctx.triggeringActor,e.sender?.login,e.pull_request?.user?.login].some(a=>/\[bot\]$|^dependabot$/i.test(a||'')) || [e.sender?.type,e.pull_request?.user?.type].includes('Bot');
   assert(ctx.actor && ctx.triggeringActor, 'Missing actor context');
-  let kind, trusted=false;
+  let kind, trusted=false, authorizedPr=false;
   if (ctx.eventName==='pull_request') {
     const pr=e.pull_request;
     assert(Number.isSafeInteger(e.number) && e.number>0 && pr?.base?.repo?.full_name?.toLowerCase()===repository.toLowerCase(), 'Invalid PR context');
     assert(ctx.ref===`refs/pull/${e.number}/merge` || ctx.ref===`refs/pull/${e.number}/head`, 'Invalid advertised PR ref');
     if(ctx.ref.endsWith('/head')) assert(sha(pr.head.sha)===expected,'PR head mismatch');
     kind='pr';
-    // PRs are hosted by default, even same-repository PRs. Private opt-in only.
+    // Default and legacy private opt-in are unchanged. Explicit allowlist is separate.
+    authorizedPr=authorizedPullRequest(ctx,defaultBranch,trustedPrActors);
     trusted=!bot && e.repository.private && pr.head?.repo?.full_name?.toLowerCase()===repository.toLowerCase() &&
       pr.base.ref===defaultBranch && ['OWNER','MEMBER','COLLABORATOR'].includes(pr.author_association);
   } else if (ctx.eventName==='push' && ctx.ref.startsWith('refs/tags/')) {
@@ -64,11 +79,11 @@ function identify(ctx, defaultBranch) {
     kind='branch';
     trusted=!bot && ctx.ref===`refs/heads/${defaultBranch}` && !(ctx.eventName==='push' && e.forced!==false);
   } else fail('Unsupported event/ref combination');
-  return {kind,expected,ref:ctx.ref,defaultBranch,trusted,tagObject:kind==='tag'?e.after:''};
+  return {kind,expected,ref:ctx.ref,defaultBranch,trusted,authorizedPr,tagObject:kind==='tag'?e.after:''};
 }
 function plan(identity, verified, options) {
   assert((verified.commit===identity.expected || (identity.kind==='tag' && verified.object===identity.expected)) && verified.ref===identity.ref, 'Unverified source identity');
-  assert(['all-hosted','untrusted-hosted'].includes(options.prPolicy), 'Invalid PR policy');
+  assert(['all-hosted','untrusted-hosted','authorized-same-repo'].includes(options.prPolicy), 'Invalid PR policy');
   assert(['linux','windows','both'].includes(options.os), 'Invalid OS matrix');
   assert(typeof options.hostedSmoke==='boolean' && typeof options.allowReleaseRunners==='boolean', 'Invalid stage policy');
   const timeout=integer(options.timeout,1,360,'timeout');
@@ -76,8 +91,10 @@ function plan(identity, verified, options) {
   const linux=runner(options.linuxRunner,'linux'), windows=runner(options.windowsRunner,'windows');
   const tag=identity.kind==='tag';
   assert(!tag || verified.onDefault===true, 'Tag commit is not on default branch');
-  const trusted= tag ? options.allowReleaseRunners : identity.trusted && (identity.kind!=='pr'||options.prPolicy==='untrusted-hosted');
+  const trusted= tag ? options.allowReleaseRunners : identity.kind==='pr' ? (options.prPolicy==='authorized-same-repo' ? identity.authorizedPr===true : options.prPolicy==='untrusted-hosted' && identity.trusted) : identity.trusted;
   const selected = options.os==='both'?['linux','windows']:[options.os];
+  if(identity.kind==='pr' && options.prPolicy==='authorized-same-repo' && trusted)
+    for(const os of selected) assert((os==='linux'?linux:windows)!==hosted(os),'Authorized PR requires a configured self-hosted '+os+' runner');
   const include=selected.map(os=>({stage:os,os,runner:trusted?(os==='linux'?linux:windows):hosted(os),shell:os==='linux'?'bash':'pwsh'}));
   if(options.hostedSmoke) include.push({stage:'windows-smoke',os:'windows',runner:hosted('windows'),shell:'pwsh'});
   return {matrix:{include},requiredStages:include.map(x=>x.stage),timeout,retention,

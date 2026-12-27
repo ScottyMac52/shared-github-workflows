@@ -13,6 +13,9 @@ inputs:
     description: windows runner
     required: false
     default: ""
+  trusted_pr_actors:
+    description: Explicit JSON map of trusted same-repository PR logins to GitHub user IDs
+    default: '{}'
   pr_runner_policy:
     description: pr runner policy
     required: false
@@ -102,7 +105,7 @@ inputs:
     required: false
     default: ""
   allow_trusted_candidate_runners:
-    description: Opt in to configured persistent Windows build runners for verified trusted default-branch candidates only
+    description: Opt in to configured persistent Windows build runners for verified trusted default-branch or explicitly authorized same-repo PR candidates
     required: false
     default: "false"
   allow_release_runners:

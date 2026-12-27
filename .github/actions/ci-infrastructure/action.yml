@@ -31,8 +31,11 @@ inputs:
   windows_runner_default:
     description: Caller Windows runner variable
     default: ''
+  trusted_pr_actors:
+    description: Explicit JSON map of trusted same-repository PR logins to GitHub user IDs
+    default: '{}'
   pr_runner_policy:
-    description: all-hosted or private trusted same-repo opt-in
+    description: all-hosted, untrusted-hosted (private), or authorized-same-repo
     default: all-hosted
   hosted_smoke:
     description: Include separate hosted Windows smoke stage

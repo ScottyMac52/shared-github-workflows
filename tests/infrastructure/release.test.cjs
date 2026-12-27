@@ -246,3 +246,13 @@ test('acceptance failure diagnostics copy only bounded regular checkout files',t
   fs.symlinkSync(diagnostics,path.join(source,'linked'),'junction');
   assert.throws(()=>copyFailureDiagnostics(source,'linked',path.join(dir,'linked')));
 });
+
+test('authorized PR candidate routing never authorizes publication',()=>{
+  const i={kind:'pr',eventName:'pull_request',authorizedPr:true,trusted:false,ref:'refs/pull/1/merge',defaultBranch:'main'};
+  const r=['self-hosted','Windows','X64'], o={candidate:true,allowCandidate:true,allowRelease:false,prPolicy:'authorized-same-repo'};
+  assert.deepEqual(packageRunner(i,r,o),r);
+  assert.equal(packageRunner({...i,authorizedPr:false},r,o),'windows-latest');
+  assert.equal(packageRunner(i,r,{...o,prPolicy:'all-hosted'}),'windows-latest');
+  assert.throws(()=>packageRunner(i,'windows-latest',o),/configured self-hosted/);
+  assert.equal(releaseDecision(i,'1.2.3',true,true).eligible,false);
+});
