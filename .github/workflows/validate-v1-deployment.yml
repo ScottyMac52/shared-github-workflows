@@ -1,0 +1,35 @@
+name: Validate v1 service deployment (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-tests:
+    name: Disposable deployment contract and transaction tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Provider Python tests
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Infrastructure and disposable transaction tests
+        run: node --test tests/infrastructure/*.test.cjs
+      - name: Install pinned YAML parser
+        working-directory: tests/contracts
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Contract and workflow tests
+        working-directory: tests/contracts
+        run: npm test

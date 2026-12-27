@@ -212,3 +212,7 @@ See [Phase 1D Node.js quality](docs/architecture/phase-1d-node.md) for dependenc
 ### V1 shared release platform
 
 See [Phase 2A common release](docs/architecture/phase-2a-release.md) for typed release identity, canonical installer packaging, hosted acceptance, optional Authenticode signing and immutable draft publication. Run the hosted manual-only validation before migrating consumers.
+
+### V1 shared service deployment
+
+See [Phase 2B service deployment](docs/architecture/phase-2b-deployment.md) for tag-only authorization, complete quality evidence, explicit self-hosted Windows/Linux targets, repo-owned transaction/health/rollback hooks and immutable deployment diagnostics. The manual fixture never deploys a real service.

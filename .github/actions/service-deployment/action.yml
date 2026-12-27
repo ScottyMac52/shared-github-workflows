@@ -1,0 +1,62 @@
+name: Shared service deployment
+description: Verify release and quality evidence, execute bounded service transactions, collect target diagnostics
+inputs:
+  configuration:
+    description: Complete typed reusable workflow inputs as JSON
+    required: true
+  operation:
+    description: operation
+    required: false
+    default: "plan"
+  token:
+    description: token
+    required: false
+    default: ""
+  linux_runner_default:
+    description: linux runner default
+    required: false
+    default: ""
+  windows_runner_default:
+    description: windows runner default
+    required: false
+    default: ""
+  runner_environment:
+    description: runner environment
+    required: false
+    default: ""
+  runner_os:
+    description: runner os
+    required: false
+    default: ""
+  runner_name:
+    description: runner name
+    required: false
+    default: ""
+  source_object:
+    description: source object
+    required: false
+    default: ""
+  source_path:
+    description: source path
+    required: false
+    default: ""
+  target:
+    description: target
+    required: false
+    default: ""
+outputs:
+  source_commit:
+    description: source commit
+  source_object:
+    description: source object
+  matrix:
+    description: matrix
+  required_targets:
+    description: required targets
+  diagnostics_dir:
+    description: diagnostics dir
+runs:
+  using: node24
+  main: index.cjs
+  post: cleanup.cjs
+  post-if: always()

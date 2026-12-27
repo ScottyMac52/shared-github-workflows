@@ -15,6 +15,12 @@ function artifact({root,relative,name,runId,attempt,retention,commit}){
     const st=fs.lstatSync(dir);
     assert(st.isDirectory()&&!st.isSymbolicLink(),'Artifact directory must not use links');
   }
+  const files=inventory(dir,false);
+  const manifest={schema:1,commit,runId,attempt,files};
+  fs.writeFileSync(path.join(dir,'shared-ci-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
+  return {path:dir,name:name+'-'+runId+'-'+attempt,retention,manifest};
+}
+function inventory(dir,skipManifest){
   const files=[];
   // Manifest covers all actual files; hidden files and links are forbidden to match upload semantics.
   function walk(base){
@@ -26,6 +32,7 @@ function artifact({root,relative,name,runId,attempt,retention,commit}){
       else{
         assert(entry.isFile(),'Unsupported artifact entry');
         const rel=path.relative(dir,file).split(path.sep).join('/');
+        if(rel==='shared-ci-manifest.json'&&skipManifest)continue;
         assert(rel!=='shared-ci-manifest.json','Reserved manifest filename');
         const fd=fs.openSync(file,'r');
         let size=0; const hash=crypto.createHash('sha256'),buffer=Buffer.alloc(1024*1024);
@@ -37,8 +44,17 @@ function artifact({root,relative,name,runId,attempt,retention,commit}){
   walk(dir); assert(files.length>0,'Artifact has no files');
   files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
   assert(new Set(files.map(f=>f.path.toLowerCase())).size===files.length,'Case-colliding artifact paths');
-  const manifest={schema:1,commit,runId,attempt,files};
-  fs.writeFileSync(path.join(dir,'shared-ci-manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
-  return {path:dir,name:name+'-'+runId+'-'+attempt,retention,manifest};
+  return files;
 }
-module.exports={artifact};
+function verifyArtifact({dir,commit,runId,attempt,allowEarlier=false}){
+  sha(commit);assert(/^[1-9]\d*$/.test(runId)&&/^[1-9]\d*$/.test(attempt),'Invalid expected run identity');
+  const st=fs.lstatSync(dir);assert(st.isDirectory()&&!st.isSymbolicLink(),'Unsafe artifact root');
+  const p=path.join(dir,'shared-ci-manifest.json'),ms=fs.lstatSync(p);
+  assert(ms.isFile()&&!ms.isSymbolicLink()&&ms.size<=16*1024*1024,'Invalid artifact manifest');
+  const m=JSON.parse(fs.readFileSync(p,'utf8'));
+  assert(m.schema===1&&m.commit===commit&&m.runId===runId&&typeof m.attempt==='string'&&/^[1-9]\d*$/.test(m.attempt)&&
+    (allowEarlier?BigInt(m.attempt)<=BigInt(attempt):m.attempt===attempt),'Artifact provenance mismatch');
+  assert(JSON.stringify(inventory(dir,true))===JSON.stringify(m.files),'Artifact inventory/digest mismatch');
+  return m;
+}
+module.exports={artifact,verifyArtifact};

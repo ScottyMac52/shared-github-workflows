@@ -76,3 +76,7 @@ See [shared Python quality adapter](phase-1c-python.md) for service-account-safe
 ## Phase 2A release platform
 
 See [common release identity, packaging, signing and publication](phase-2a-release.md) for the implemented v1 release contracts and additive optional inputs. Service deployment remains Phase 2B. Legacy interfaces are unchanged.
+
+## Phase 2B service deployment
+
+See [shared service deployment](phase-2b-deployment.md) for the implemented v1 deployment endpoint, required quality artifact ID and explicit authorization, integrated/managed transaction contracts, and per-target reports. Publication remains a separate workflow. Consumer migration and actual VM acceptance are Phase 3.
