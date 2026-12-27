@@ -52,6 +52,10 @@ on:
         type: string
         required: false
         default: ""
+      generate_release_notes:
+        type: boolean
+        required: false
+        default: false
       allow_owned_draft_resume:
         type: boolean
         required: false
@@ -116,7 +120,7 @@ jobs:
         with:
           python-version: '3.12'
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@4f67ce4fdd8d5c988c88a9fb205dbe3fff92c347
         with:
           operation: preflight
           next_operation: publish
@@ -138,6 +142,7 @@ jobs:
           checksum_manifest: ${{ inputs.checksum_manifest }}
           release_name: ${{ inputs.release_name }}
           notes_path: ${{ inputs.notes_path }}
+          generate_release_notes: ${{ inputs.generate_release_notes }}
           allow_owned_draft_resume: ${{ inputs.allow_owned_draft_resume }}
           signing_mode: ${{ inputs.signing_mode }}
           sign_result: ${{ inputs.sign_result }}
@@ -177,7 +182,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: publish
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@4f67ce4fdd8d5c988c88a9fb205dbe3fff92c347
         with:
           operation: publish
           runner_environment: ${{ runner.environment }}
@@ -203,6 +208,7 @@ jobs:
           checksum_manifest: ${{ inputs.checksum_manifest }}
           release_name: ${{ inputs.release_name }}
           notes_path: ${{ inputs.notes_path }}
+          generate_release_notes: ${{ inputs.generate_release_notes }}
           allow_owned_draft_resume: ${{ inputs.allow_owned_draft_resume }}
           signing_mode: ${{ inputs.signing_mode }}
           sign_result: ${{ inputs.sign_result }}
