@@ -58,8 +58,10 @@ def environment(root,diag,temp,o):
     for k in list(env):
         if k.upper().startswith("NPM_CONFIG_") or k.upper() in ("NODE_OPTIONS","NODE_PATH","NODE_V8_COVERAGE","NODE_AUTH_TOKEN","NPM_TOKEN"):
             del env[k]
-    empty=temp/"npmrc";empty.touch()
-    env.update(NPM_CONFIG_CACHE=str(temp/"cache"),NPM_CONFIG_USERCONFIG=str(empty),NPM_CONFIG_GLOBALCONFIG=str(empty),
+    # npm rejects loading the same configuration path as both user and global.
+    user_config=temp/"user.npmrc";global_config=temp/"global.npmrc"
+    user_config.touch();global_config.touch()
+    env.update(NPM_CONFIG_CACHE=str(temp/"cache"),NPM_CONFIG_USERCONFIG=str(user_config),NPM_CONFIG_GLOBALCONFIG=str(global_config),
                NPM_CONFIG_AUDIT="false",NPM_CONFIG_FUND="false")
     return env
 
