@@ -31,7 +31,7 @@ test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload 
   assert.equal(j.config['runs-on'],'ubuntu-latest');
   assert.deepEqual(q.needs,['config','plan']);
   assert.equal(q.if,expr('needs.plan.outputs.source_commit == inputs.source_commit'));
-  assert.equal(q.strategy['fail-fast'],false);
+  assert.equal(q.strategy['fail-fast'],true);
   assert.equal(q['runs-on'],expr('matrix.runner'));
   assert.equal(q.steps[0].with.source_object,expr('needs.plan.outputs.source_object'));
   assert.equal(q.steps[0].with.source_commit,expr('needs.plan.outputs.source_commit'));
@@ -40,7 +40,7 @@ test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload 
   assert.match(u.uses,/\/upload-ci-artifact@[a-f0-9]{40}$/);
   assert.ok(u.if.includes('always()'));
   assert.equal(j.report['runs-on'],'ubuntu-latest');
-  assert.equal(j.gate.if,expr('always()'));
+  assert.equal(j.gate.if,expr('always() && !cancelled()'));
   assert.match(j.gate.uses,/\/v1-quality-gate\.yml@[a-f0-9]{40}$/);
   assert.deepEqual(j.gate.needs,JSON.parse(j.gate.with.required_stages));
   assert.equal(j.gate.with.stage_results,expr('toJSON(needs)'));
@@ -59,7 +59,7 @@ test('Legacy Linux coverage artifact is opt-in and exported alongside the immuta
   assert.equal(guard.if,expr("inputs.publish_legacy_coverage_artifact && (!inputs.linux_tests || !inputs.coverage_required || inputs.coverage_os == 'windows')"));
   assert.match(guard.run,/exit 1/);
   const alias=j.quality.steps.find(s=>s.name==='Upload legacy Linux coverage artifact');
-  assert.equal(alias.if,expr("always() && !cancelled() && inputs.publish_legacy_coverage_artifact && matrix.stage == 'linux' && steps.dotnet.outputs.diagnostics_dir != ''"));
+  assert.equal(alias.if,expr("success() && inputs.publish_legacy_coverage_artifact && matrix.stage == 'linux' && steps.dotnet.outputs.diagnostics_dir != ''"));
   assert.match(alias.uses,/^actions\/upload-artifact@[a-f0-9]{40}$/);
   assert.equal(alias.with.name,'coverage');
   assert.equal(alias.with.path.trim(),['*.opencover.xml','*.cobertura.xml','*.trx'].map(extension=>expr('steps.dotnet.outputs.diagnostics_dir')+'/raw/**/'+extension).join('\n'));

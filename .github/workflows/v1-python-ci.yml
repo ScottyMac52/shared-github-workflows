@@ -148,7 +148,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647db7df901f701d205603a6adc68ea42f069a7d
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -178,6 +178,7 @@ jobs:
           artifact_prefix: ${{ inputs.artifact_prefix }}
           project_directory: ${{ inputs.project_directory }}
   plan:
+    needs: config
     uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
     with:
       default_branch: ${{ inputs.default_branch }}
@@ -194,7 +195,7 @@ jobs:
     needs: [config, plan]
     if: ${{ needs.plan.outputs.source_commit == inputs.source_commit }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout_minutes) }}
@@ -228,7 +229,7 @@ jobs:
           version: ${{ inputs.python_windows_version }}
       - name: Execute fixed Python quality profile
         id: python
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647db7df901f701d205603a6adc68ea42f069a7d
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -272,7 +273,7 @@ jobs:
   report:
     name: Collect Python quality diagnostics
     needs: [config, plan, quality]
-    if: ${{ always() && !cancelled() && needs.config.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.source_commit == inputs.source_commit }}
+    if: ${{ !cancelled() && needs.config.result == 'success' && needs.plan.result == 'success' && needs.quality.result == 'success' && needs.plan.outputs.source_commit == inputs.source_commit }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -289,7 +290,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@647db7df901f701d205603a6adc68ea42f069a7d
         with:
           operation: aggregate
           required_stages: ${{ needs.plan.outputs.required_stages }}
@@ -331,7 +332,7 @@ jobs:
   gate:
     name: Required Python quality gates
     needs: [config, plan, quality, report]
-    if: ${{ always() }}
+    if: ${{ always() && !cancelled() }}
     uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-quality-gate.yml@f28c0c042f6786bd726bb6d2b6a65a214760bf67
     with:
       required_stages: '["config","plan","quality","report"]'

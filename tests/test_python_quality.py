@@ -49,6 +49,14 @@ class PythonQualityTests(unittest.TestCase):
                       dict(test_marker="browser;whoami"),dict(dependency_extras='["dev] ; echo"]'),dict(coverage_source_paths='["../"]'),
                       dict(project_directory="../"),dict(browser_marker=""),dict(desktop_script="script.py")):
             with self.subTest(patch=patch),self.assertRaises(ValueError):adapter.config(options(**patch))
+    def test_failed_lint_stops_later_checks_tests_and_metrics(self):
+        calls=[]
+        def fake(args,cwd,env,log):
+            calls.append(log.stem)
+            return log.stem!="ruff-lint"
+        _,_,_,errors=adapter.execute(self.root,self.root/"diag",self.root/"temp",options(stage="linux"),fake,platform="posix")
+        self.assertEqual(calls,["venv","verify-venv","install-dependencies","ruff-lint"])
+        self.assertEqual(errors,["ruff-lint failed"])
     def test_coverage_and_crap_pass(self):
         rows,functions,errors=self.check()
         self.assertEqual(rows[0]["line"],100)
