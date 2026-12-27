@@ -141,7 +141,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -658,7 +661,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -704,6 +710,11 @@
           "type": "boolean",
           "required": false,
           "default": true
+        },
+        "dotnet_version": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -840,7 +851,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
@@ -1104,6 +1118,11 @@
           "type": "boolean",
           "required": false,
           "default": true
+        },
+        "dotnet_version": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -1214,7 +1233,10 @@
           "type": "string",
           "required": false,
           "default": "require-match",
-          "enum": ["require-match", "tag-authoritative"]
+          "enum": [
+            "require-match",
+            "tag-authoritative"
+          ]
         },
         "manifest_path": {
           "type": "string",
