@@ -1123,6 +1123,11 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "allow_trusted_candidate_runners": {
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       },
       "outputs": [
