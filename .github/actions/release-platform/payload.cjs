@@ -31,6 +31,27 @@ function assetNames(o,packaging=false){
   assert(new Set(all.map(n=>n.toLowerCase())).size===all.length,'Duplicate or colliding assets');
   return {installer,checksum,assets:payload.sort(),all:all.sort(),sources:values};
 }
+function acceptanceEvidence(o,names){
+  if(!o.acceptance_evidence_path)return null;
+  assert(o.acceptance_script,'Acceptance evidence requires a reviewed acceptance hook');
+  const source=relative(o.acceptance_evidence_path),name=fileName(path.posix.basename(source));
+  assert(/\.json$/i.test(name)&&!names.all.some(n=>n.toLowerCase()===name.toLowerCase()),'Invalid or colliding acceptance evidence asset');
+  return {source,name};
+}
+function requireEvidenceAbsent(root,evidence){
+  if(!evidence)return;
+  try{fs.lstatSync(path.join(root,evidence.source));throw Error('Acceptance evidence already exists');}
+  catch(e){if(e.code!=='ENOENT')throw e;}
+}
+function readEvidence(root,evidence,id){
+  const file=safe(root,evidence.source);
+  assert(fs.statSync(file).size>0&&fs.statSync(file).size<=1024*1024,'Acceptance evidence missing or oversized');
+  const data=fs.readFileSync(file);
+  assert(data.length>0&&data.length<=1024*1024,'Acceptance evidence missing or oversized');
+  const receipt=JSON.parse(data.toString('utf8'));
+  assert(receipt&&receipt.version===id.version&&receipt.sourceCommit===id.commit&&Array.isArray(receipt.checks)&&receipt.checks.length>0&&receipt.checks.every(c=>typeof c==='string'&&c.trim().length>0),'Acceptance evidence identity or checks missing');
+  return data;
+}
 function identity(o,id,names,state,attempt=process.env.GITHUB_RUN_ATTEMPT){
   return {schema:1,repository:process.env.GITHUB_REPOSITORY,runId:process.env.GITHUB_RUN_ID,attempt,
     commit:id.commit,object:id.object,version:id.version,tag:id.tag,kind:id.kind,project:o.project_name,
@@ -66,6 +87,7 @@ function envFor(o,id,names,root,payload,mode){
   return childEnv({CI_SOURCE_COMMIT:id.commit,RELEASE_VERSION:id.version,RELEASE_TAG:id.tag,PROJECT_NAME:o.project_name,
     SETUP_FILENAME:names.installer,CI_PAYLOAD_DIR:payload,CI_DESKTOP_MODE:mode,CI_WORKSPACE:root,
     PACKAGE_PROFILE:o.package_profile||'',APP_PROJECT:o.app_project||'',INSTALLER_SCRIPT:o.installer_script||'',
+    CI_ACCEPTANCE_EVIDENCE_PATH:mode==='hosted-test'&&o.acceptance_evidence_path?path.join(root,relative(o.acceptance_evidence_path)):'',
     CHECKSUM_MANIFEST:o.checksum_manifest,INNO_SETUP_ISCC:o.windows_compiler_path||process.env.INNO_SETUP_ISCC||''});
 }
 function build(o,id,root,dir){
@@ -73,6 +95,7 @@ function build(o,id,root,dir){
   assert(o.package_script.endsWith('.ps1'),'Windows package hook must be PowerShell');
   if(o.app_project)safe(root,o.app_project);if(o.installer_script)safe(root,o.installer_script);
   const names=assetNames({...o,release_version:id.version},true);
+  acceptanceEvidence(o,names);
   hook(root,o.package_script,envFor(o,id,names,root,dir,'build-only'),'Package hook failed');
   exactFiles(dir,[]);
   if(names.installer){
@@ -91,11 +114,21 @@ function build(o,id,root,dir){
 function accept(o,id,root,dir){
   requireGates(o);const names=assetNames({...o,release_version:id.version},true);
   const before=verifyPayload(dir,o,id,names,['built']);
+  const evidence=acceptanceEvidence(o,names);
+  requireEvidenceAbsent(root,evidence);
   assert(o.acceptance_script||id.kind==='candidate','Release packaging requires a reviewed hosted acceptance hook');
   if(o.acceptance_script)hook(root,o.acceptance_script,envFor(o,id,names,root,dir,'hosted-test'),'Payload acceptance failed');
   const after=verifyPayload(dir,o,id,names,['built']);
   assert(JSON.stringify(before.actual)===JSON.stringify(after.actual),'Acceptance changed tested payload');
-  fs.unlinkSync(safe(dir,manifestName));fs.unlinkSync(safe(dir,metaName));stage(dir,o,id,names,'accepted');return names.installer;
+  const receipt=evidence?readEvidence(root,evidence,id):null;
+  let accepted=names;
+  if(evidence){
+    fs.writeFileSync(path.join(dir,evidence.name),receipt,{flag:'wx'});
+    accepted={...names,assets:[...names.assets,evidence.name].sort(),all:[...names.all,evidence.name].sort()};
+    fs.writeFileSync(safe(dir,names.checksum),checksumText(accepted.assets.map(n=>fileRecord(dir,n))));
+    verifyChecksums(dir,accepted);
+  }
+  fs.unlinkSync(safe(dir,manifestName));fs.unlinkSync(safe(dir,metaName));stage(dir,o,id,accepted,'accepted');return names.installer;
 }
 function signtool(){
   const root=path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Windows Kits','10','bin');
@@ -140,4 +173,4 @@ function extract(raw,dir,artifactId,digest){
   const r=spawnSync(process.platform==='win32'?'python':'python3',['-I',path.join(__dirname,'extract.py'),archive,dir],{env:childEnv(),stdio:'inherit',windowsHide:true});
   assert(!r.error&&r.status===0,'Secure payload extraction failed');
 }
-module.exports={hash,fileRecord,assetNames,identity,checksumText,verifyChecksums,verifyPayload,build,accept,sign,extract,validateArtifact,metaName,manifestName};
+module.exports={hash,fileRecord,assetNames,acceptanceEvidence,identity,checksumText,verifyChecksums,verifyPayload,build,accept,sign,extract,validateArtifact,metaName,manifestName};
