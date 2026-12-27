@@ -24,7 +24,7 @@ function safe(root,s,kind='file'){
 }
 function run(program,args,cwd,env,message){
   const r=spawnSync(program,args,{cwd,env,stdio:'inherit',windowsHide:true,shell:false});
-  assert(!r.error&&r.status===0,message);
+  assert(!r.error&&r.status===0,`${message}: ${r.error ? r.error.code || 'spawn error' : r.signal ? 'signal '+r.signal : 'exit '+r.status}`);
 }
 function childEnv(extra={}){
   const keys=['PATH','Path','PATHEXT','SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','PROGRAMFILES','ProgramFiles','ProgramFiles(x86)','ProgramW6432','TEMP','TMP','TMPDIR','HOME','USERPROFILE','LOCALAPPDATA','APPDATA','CI','RUNNER_OS','RUNNER_ARCH','RUNNER_TEMP','RUNNER_TOOL_CACHE','DOTNET_ROOT','INNO_SETUP_ISCC','NUMBER_OF_PROCESSORS','LANG','LC_ALL'];
@@ -42,7 +42,7 @@ function manifestVersion(root,s,policy){
 }
 function hook(root,s,env,message){
   const file=safe(root,s),ext=path.extname(file).toLowerCase();
-  if(ext==='.ps1')run('pwsh',['-NoLogo','-NoProfile','-NonInteractive','-File',file],root,env,message);
+  if(ext==='.ps1')run('pwsh',['-NoLogo','-NoProfile','-NonInteractive',...(process.platform==='win32'?['-ExecutionPolicy','RemoteSigned']:[]),'-File',file],root,env,message);
   else if(['.js','.cjs','.mjs'].includes(ext))run(process.env.PROVIDER_NODE_EXECUTABLE||process.execPath,[file],root,env,message);
   else if(ext==='.py')run(process.platform==='win32'?'python':'python3',['-I',file],root,env,message);
   else throw Error('Unsupported reviewed hook type');
