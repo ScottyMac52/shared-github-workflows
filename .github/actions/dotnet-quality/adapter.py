@@ -115,10 +115,12 @@ def execute(root, diag, o, run=invoke, merge=merge_coverage, platform=None):
     for i, project in enumerate(dict.fromkeys(builds + tests)):
         name = f"build-{i:03d}"
         if not step(["dotnet", "restore", project], name + "-restore"):
-            continue
+            return outcomes, rows, risks, errors
         if not smoke and boolean(o["verify_format"]):
-            step(["dotnet", "format", "style", project, "--verify-no-changes", "--no-restore", "--severity", "warn"], name + "-format")
-        step(["dotnet", "build", project, "--configuration", "Release", "--no-restore"], name + "-compile")
+            if not step(["dotnet", "format", "style", project, "--verify-no-changes", "--no-restore", "--severity", "warn"], name + "-format"):
+                return outcomes, rows, risks, errors
+        if not step(["dotnet", "build", project, "--configuration", "Release", "--no-restore"], name + "-compile"):
+            return outcomes, rows, risks, errors
     # Never test stale outputs following a failed restore/build/format.
     if not errors:
         for i, project in enumerate(tests):
@@ -151,16 +153,16 @@ def execute(root, diag, o, run=invoke, merge=merge_coverage, platform=None):
                         document(report, "coverage")
                     except (ValueError, OSError, ET.ParseError) as exc:
                         errors.append(f"{report.name}: {exc}")
-    if not errors:
-        for i, command in enumerate(commands):
-            step(command, f"hook-{i:03d}")
+            # Preserve this project's raw evidence but do not start another project on failure.
+            if errors:
+                return outcomes, rows, risks, errors
     if coverage:
         if not raw_open:
             errors.append("No OpenCover data; coverage and CRAP cannot pass")
         else:
             risks, problems = method_risk(raw_open, assemblies, float(o["crap_ceiling"]))
             errors.extend(problems)
-            if merge(root, diag, env, errors):
+            if not errors and merge(root, diag, env, errors):
                 try:
                     rows, problems = assembly_coverage(diag / "report/coverage/Cobertura.xml", assemblies,
                                                        float(o["line_threshold"]), float(o["branch_threshold"]))
@@ -169,6 +171,10 @@ def execute(root, diag, o, run=invoke, merge=merge_coverage, platform=None):
                     errors.append("Merged Cobertura gate unavailable: " + str(exc))
     if not smoke and not outcomes:
         errors.append("No successful measured test execution")
+    if not errors:
+        for i, command in enumerate(commands):
+            if not step(command, f"hook-{i:03d}"):
+                break
     return outcomes, rows, risks, errors
 
 def aggregate(workspace, o):
