@@ -101,6 +101,23 @@ def aggregate(workspace, o, allowed_stages, directory_name, title, validate):
     expected = json.loads(o["required_stages"])
     require(isinstance(expected, list) and bool(expected) and set(expected) <= set(allowed_stages) and len(expected) == len(set(expected)), "Invalid expected stage list")
     run, attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
+    # download-artifact extracts a single match directly into its target even
+    # with merge-multiple disabled; multiple matches have named subdirectories.
+    # Accept the flat layout only for one planned stage and only after checking
+    # the entire original manifest. Nest it before writing aggregate metadata
+    # so the stage manifest cannot collide with the new aggregate manifest.
+    require(not directory.is_symlink() and not (hasattr(directory, "is_junction") and directory.is_junction()), "Linked diagnostics directory")
+    manifest = directory / "shared-ci-manifest.json"
+    if manifest.exists() or manifest.is_symlink():
+        require(len(expected) == 1, "Flat diagnostic artifact requires exactly one planned stage")
+        child = directory / f'{o["artifact_prefix"]}-{expected[0]}-{run}-{attempt}'
+        require(not child.exists() and not child.is_symlink(), "Mixed flat and named diagnostic layout")
+        require(manifest.is_file() and not manifest.is_symlink(), "Invalid flat diagnostic manifest")
+        verified_manifest(directory, o["source_commit"], run, attempt)
+        entries = list(directory.iterdir())
+        child.mkdir()
+        for entry in entries:
+            entry.rename(child / entry.name)
     errors, rows = [], []
     for stage in expected:
         name = f'{o["artifact_prefix"]}-{stage}-{run}-{attempt}'
