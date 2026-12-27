@@ -85,8 +85,21 @@ function resolve(o,{validator=false,keep=false,requireRelease=false,candidate=fa
     return {...result,commit:source.commit,object:source.object,runner:candidate||o.allow_release_runners!=='true'?'windows-latest':route.matrix.include[0].runner,path:keep?checkout.path:''};
   }finally{if(checkout&&(!keep||!ok))fs.rmSync(checkout.path,{recursive:true,force:true});}
 }
+// A previously published default-branch manifest version can be a successful
+// no-op. Never apply this exception to a tag, candidate, or draft release.
+// The caller's downstream jobs must still gate on release_eligible.
+async function publishedManifestNoop(id, enabled, listReleases){
+  assert(typeof enabled==='boolean','Invalid published manifest no-op switch');
+  if(!enabled||!id.eligible||id.kind!=='manifest')return false;
+  assert(typeof id.tag==='string'&&id.tag==='v'+id.version,'Invalid manifest release identity');
+  const releases=await listReleases('/releases');
+  assert(Array.isArray(releases)&&releases.every(r=>r&&typeof r.tag_name==='string'&&typeof r.draft==='boolean'),'Invalid release collection');
+  const matching=releases.filter(r=>r.tag_name===id.tag);
+  assert(matching.length<=1,'Multiple releases match manifest tag');
+  return matching.length===1&&matching[0].draft===false;
+}
 function requireGates(o,packageGate=false){
   const results={quality:o.quality_result};if(packageGate)results.package=o.package_result;
   gate(Object.keys(results),results);
 }
-module.exports={version,relative,safe,childEnv,hook,releaseDecision,context,resolve,requireGates,run};
+module.exports={version,relative,safe,childEnv,hook,releaseDecision,context,resolve,publishedManifestNoop,requireGates,run};
