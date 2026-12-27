@@ -69,6 +69,10 @@ inputs:
     description: acceptance script
     required: false
     default: ""
+  acceptance_diagnostics_path:
+    description: Optional repository-relative directory of bounded failure diagnostics
+    required: false
+    default: ""
   acceptance_evidence_path:
     description: Optional repository-relative JSON receipt written only after hosted acceptance
     required: false
@@ -250,6 +254,8 @@ outputs:
     description: kind
   windows_runner:
     description: windows runner
+  diagnostics_directory:
+    description: Hosted acceptance failure diagnostics directory, when present
   artifact_directory:
     description: artifact directory
   installer_name:
