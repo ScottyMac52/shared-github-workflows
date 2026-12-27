@@ -96,7 +96,12 @@ def crap_score(complexity, coverage):
 
 def aggregate(workspace, o, allowed_stages, directory_name, title, validate):
     validate(o)
+    isolated = os.environ.get("SHARED_CI_SUMMARY_DIRECTORY", "")
+    if isolated:
+        require(re.fullmatch(r"shared-report-[A-Za-z0-9]+", isolated), "Invalid isolated report directory")
+        directory_name = isolated
     directory = workspace / directory_name
+    require(not directory.is_symlink() and not (hasattr(directory, "is_junction") and directory.is_junction()), "Linked diagnostics directory")
     directory.mkdir(exist_ok=True)
     expected = json.loads(o["required_stages"])
     require(isinstance(expected, list) and bool(expected) and set(expected) <= set(allowed_stages) and len(expected) == len(set(expected)), "Invalid expected stage list")

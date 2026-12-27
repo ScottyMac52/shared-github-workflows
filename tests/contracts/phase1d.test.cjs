@@ -27,7 +27,7 @@ test('Node composes existing shared planner, checkout, artifact and gate',()=>{
   assert.equal(n.with.trusted_runner,expr('needs.plan.outputs.trusted_runner'));
   assert.equal(n.with.tag_candidate,expr('needs.plan.outputs.tag_candidate'));
   assert.match(n.uses,/node-quality@[a-f0-9]{40}$/);
-  assert.equal(n.uses,w.jobs.config.steps[1].uses);
+  assert.equal(n.uses,w.jobs.config.steps.find(s=>s.with?.operation==='validate').uses);
   assert.equal(n.uses,w.jobs.report.steps.find(s=>s.id==='aggregate').uses);
   assert.match(w.jobs.gate.uses,/v1-quality-gate\.yml@[a-f0-9]{40}$/);
   assert.deepEqual(w.jobs.gate.needs,JSON.parse(w.jobs.gate.with.required_stages));

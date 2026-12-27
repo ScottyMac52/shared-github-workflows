@@ -7,6 +7,9 @@ inputs:
   stage:
     description: stage
     default: ""
+  python_path:
+    description: Verified portable Windows Python interpreter path
+    default: ''
   source_path:
     description: source path
     default: ""

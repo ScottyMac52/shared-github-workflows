@@ -2,6 +2,10 @@ name: V1 required quality gate
 on:
   workflow_call:
     inputs:
+      control_runner:
+        description: Verified prior Linux runner JSON; hosted by default
+        type: string
+        default: '"ubuntu-latest"'
       required_stages:
         description: JSON list of required direct job IDs
         type: string
@@ -13,10 +17,10 @@ on:
 permissions: {}
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.control_runner) }}
     timeout-minutes: 5
     steps:
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@98183c69cef2ae48475edf3f4203a2367e52bd25
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: gate
           required_stages: ${{ inputs.required_stages }}

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {assert,sha}=require('../ci-infrastructure/policy.cjs');
+const {assert,sha,trustedRouting,runner}=require('../ci-infrastructure/policy.cjs');
 const {resolve,eventIdentity,trustedCandidateRunner,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
 const {build,accept,sign,extract,validateArtifact,assetNames,acceptanceEvidence,copyFailureDiagnostics}=require('./payload.cjs');
 const {publish,client,signStates}=require('./publish.cjs');
@@ -37,7 +37,12 @@ async function main(){
   config();
   const operation=o.operation;
   if(operation==='identify'||operation==='preflight'){
-    hosted();
+    if(o.runner_environment==='self-hosted'){
+      assert(env.RUNNER_OS==='Linux' && (operation==='identify'||o.next_operation==='package'),'Only read-only identity or packaging preflight can use Linux control runner');
+      assert(runner(o.control_plane_runner,'linux')!=='ubuntu-latest','Persistent control runner must be explicitly selected');
+      const {identity}=eventIdentity(o.default_branch,o.trusted_pr_actors);
+      assert(trustedRouting(identity,o.pr_runner_policy,o.allow_release_runners==='true'),'Untrusted source cannot use persistent control runner');
+    }else hosted();
     if(operation==='preflight'){
       requireGates(o,['sign','publish'].includes(o.next_operation));
       sha(o.source_commit);

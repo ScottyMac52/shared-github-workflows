@@ -2,6 +2,13 @@ name: V1 release identity
 on:
   workflow_call:
     inputs:
+      control_plane_runner:
+        description: Verified prior Linux runner JSON; hosted by default
+        type: string
+        default: '"ubuntu-latest"'
+      trusted_pr_actors:
+        type: string
+        default: '{}'
       default_branch:
         type: string
         required: false
@@ -62,7 +69,7 @@ permissions:
 jobs:
   identity:
     name: Verify release identity
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.control_plane_runner) }}
     timeout-minutes: 20
     outputs:
       commit: ${{ steps.identity.outputs.commit }}
@@ -71,11 +78,15 @@ jobs:
       release_eligible: ${{ steps.identity.outputs.release_eligible }}
       already_published: ${{ steps.identity.outputs.already_published }}
     steps:
+      - name: Prepare self-hosted Linux tools
+        if: runner.environment == 'self-hosted'
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@6bbdf2bac9507f4b64005b23b884d62956e1b72d
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
       - id: identity
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: identify
           token: ${{ github.token }}
@@ -84,6 +95,8 @@ jobs:
           linux_runner: ${{ inputs.linux_runner }}
           windows_runner: ${{ inputs.windows_runner }}
           pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
+          control_plane_runner: ${{ inputs.control_plane_runner }}
           version_policy: ${{ inputs.version_policy }}
           tag_manifest_policy: ${{ inputs.tag_manifest_policy }}
           manifest_path: ${{ inputs.manifest_path }}

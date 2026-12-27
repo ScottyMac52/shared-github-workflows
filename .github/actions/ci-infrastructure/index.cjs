@@ -1,6 +1,6 @@
 'use strict';
-const fs=require('node:fs');
-const {assert,identify,plan,gate,sha}=require('./policy.cjs');
+const fs=require('node:fs'), path=require('node:path');
+const {assert,identify,plan,gate,sha,trustedRouting,runner}=require('./policy.cjs');
 const {verifySource}=require('./source.cjs');
 const {artifact}=require('./artifacts.cjs');
 const env=process.env;
@@ -14,6 +14,11 @@ function output(key,value){
 }
 function main(){
   const mode=input('operation');
+  if(mode==='report-directory'){
+    const dir=fs.mkdtempSync(path.join(env.GITHUB_WORKSPACE,'shared-report-'));
+    fs.appendFileSync(env.GITHUB_STATE,'report_path='+dir+'\n');
+    output('report_directory',path.basename(dir));return;
+  }
   if(mode==='gate'){
     gate(JSON.parse(input('required_stages')),JSON.parse(input('stage_results')));
     output('gate_passed','true');return;
@@ -29,6 +34,10 @@ function main(){
   const ctx={event:JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8')),repository:env.GITHUB_REPOSITORY,
     eventName:env.GITHUB_EVENT_NAME,ref:env.GITHUB_REF,sha:env.GITHUB_SHA,actor:env.GITHUB_ACTOR,actorId:env.GITHUB_ACTOR_ID,triggeringActor:env.GITHUB_TRIGGERING_ACTOR};
   const identity=identify(ctx,input('default_branch'),input('trusted_pr_actors'));
+  if(mode==='plan' && env.RUNNER_ENVIRONMENT==='self-hosted'){
+    assert(trustedRouting(identity,input('pr_runner_policy'),bool('allow_release_runners')),'Untrusted source cannot plan on persistent runner');
+    assert(runner(input('linux_runner')||input('linux_runner_default'),'linux')!=='ubuntu-latest','Self-hosted planning requires configured Linux runner');
+  }
   const token=input('token');assert(token,'Read token required');
   const expected=mode==='checkout'?sha(input('source_commit')):'';
   const v=verifySource({identity,remote:server+'/'+ctx.repository+'.git',token,server,tempRoot:env.RUNNER_TEMP,workspace:env.GITHUB_WORKSPACE,checkout:mode==='checkout',expectedCommit:expected,expectedObject:mode==='checkout'?sha(input('source_object')):''});
@@ -40,7 +49,7 @@ function main(){
     linuxRunner:input('linux_runner')||input('linux_runner_default'),windowsRunner:input('windows_runner')||input('windows_runner_default'),
     interactiveWindowsRunner:input('interactive_windows_runner'),hostedSmoke:bool('hosted_smoke'),allowReleaseRunners:bool('allow_release_runners'),timeout:num('timeout_minutes'),retention:num('retention_days')});
   for(const [k,val] of Object.entries({matrix:p.matrix,required_stages:p.requiredStages,timeout_minutes:p.timeout,retention_days:p.retention,
-    concurrency:p.concurrency,cancel_in_progress:p.cancelInProgress,source_commit:p.commit,source_object:v.object,tag_candidate:p.tagCandidate,trusted_runner:p.trustedRunner,smoke_runner:JSON.stringify(p.smokeRunner)})) output(k,val);
+    concurrency:p.concurrency,cancel_in_progress:p.cancelInProgress,source_commit:p.commit,source_object:v.object,tag_candidate:p.tagCandidate,trusted_runner:p.trustedRunner,smoke_runner:JSON.stringify(p.smokeRunner),control_runner:JSON.stringify(p.controlRunner)})) output(k,val);
 }
 try{main();}catch(e){console.error('Infrastructure validation failed: '+String(e.message).replace(/[\r\n]/g,' '));process.exitCode=1;}
 

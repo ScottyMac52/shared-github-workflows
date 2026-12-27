@@ -2,6 +2,10 @@ name: V1 CI infrastructure plan
 on:
   workflow_call:
     inputs:
+      planning_runner:
+        description: Linux runner JSON from a prior verified plan; hosted bootstrap by default
+        type: string
+        default: '"ubuntu-latest"'
       default_branch:
         type: string
         default: main
@@ -52,6 +56,8 @@ on:
         value: ${{ jobs.plan.outputs.trusted_runner }}
       smoke_runner:
         value: ${{ jobs.plan.outputs.smoke_runner }}
+      control_runner:
+        value: ${{ jobs.plan.outputs.control_runner }}
       timeout_minutes:
         value: ${{ jobs.plan.outputs.timeout_minutes }}
       retention_days:
@@ -65,7 +71,7 @@ permissions:
 jobs:
   plan:
     name: Verify source and plan CI
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.planning_runner) }}
     timeout-minutes: 15
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -75,13 +81,14 @@ jobs:
       tag_candidate: ${{ steps.plan.outputs.tag_candidate }}
       trusted_runner: ${{ steps.plan.outputs.trusted_runner }}
       smoke_runner: ${{ steps.plan.outputs.smoke_runner }}
+      control_runner: ${{ steps.plan.outputs.control_runner }}
       timeout_minutes: ${{ steps.plan.outputs.timeout_minutes }}
       retention_days: ${{ steps.plan.outputs.retention_days }}
       concurrency: ${{ steps.plan.outputs.concurrency }}
       cancel_in_progress: ${{ steps.plan.outputs.cancel_in_progress }}
     steps:
       - id: plan
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@98183c69cef2ae48475edf3f4203a2367e52bd25
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@6bbdf2bac9507f4b64005b23b884d62956e1b72d
         with:
           operation: plan
           token: ${{ github.token }}

@@ -2,6 +2,10 @@ name: V1 Windows candidate package
 on:
   workflow_call:
     inputs:
+      control_plane_runner:
+        description: Verified prior Linux runner JSON; hosted by default
+        type: string
+        default: '"ubuntu-latest"'
       default_branch:
         type: string
         required: false
@@ -130,6 +134,7 @@ jobs:
     with:
       candidate: true
       default_branch: ${{ inputs.default_branch }}
+      control_plane_runner: ${{ inputs.control_plane_runner }}
       linux_runner: ${{ inputs.linux_runner }}
       windows_runner: ${{ inputs.windows_runner }}
       pr_runner_policy: ${{ inputs.pr_runner_policy }}

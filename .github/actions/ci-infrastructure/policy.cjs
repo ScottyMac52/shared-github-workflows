@@ -81,6 +81,10 @@ function identify(ctx, defaultBranch, trustedPrActors='{}') {
   } else fail('Unsupported event/ref combination');
   return {kind,expected,ref:ctx.ref,defaultBranch,trusted,authorizedPr,tagObject:kind==='tag'?e.after:''};
 }
+function trustedRouting(identity, prPolicy, allowReleaseRunners) {
+  assert(['all-hosted','untrusted-hosted','authorized-same-repo'].includes(prPolicy),'Invalid PR policy');
+  return identity.kind==='tag' ? allowReleaseRunners===true : identity.kind==='pr' ? (prPolicy==='authorized-same-repo' ? identity.authorizedPr===true : prPolicy==='untrusted-hosted' && identity.trusted===true) : identity.trusted===true;
+}
 function plan(identity, verified, options) {
   assert((verified.commit===identity.expected || (identity.kind==='tag' && verified.object===identity.expected)) && verified.ref===identity.ref, 'Unverified source identity');
   assert(['all-hosted','untrusted-hosted','authorized-same-repo'].includes(options.prPolicy), 'Invalid PR policy');
@@ -91,7 +95,7 @@ function plan(identity, verified, options) {
   const linux=runner(options.linuxRunner,'linux'), windows=runner(options.windowsRunner,'windows');
   const tag=identity.kind==='tag';
   assert(!tag || verified.onDefault===true, 'Tag commit is not on default branch');
-  const trusted= tag ? options.allowReleaseRunners : identity.kind==='pr' ? (options.prPolicy==='authorized-same-repo' ? identity.authorizedPr===true : options.prPolicy==='untrusted-hosted' && identity.trusted) : identity.trusted;
+  const trusted=trustedRouting(identity,options.prPolicy,options.allowReleaseRunners);
   const selected = options.os==='both'?['linux','windows']:[options.os];
   if(identity.kind==='pr' && options.prPolicy==='authorized-same-repo' && trusted)
     for(const os of selected) assert((os==='linux'?linux:windows)!==hosted(os),'Authorized PR requires a configured self-hosted '+os+' runner');
@@ -112,7 +116,7 @@ function plan(identity, verified, options) {
   return {matrix:{include},requiredStages:include.map(x=>x.stage),timeout,retention,
     concurrency:'v1-ci-'+identity.ref, cancelInProgress:!tag, commit:verified.commit,
     // Candidate identity only: no release permission until Phase 2 validates the version and authorization.
-    tagCandidate:tag, trustedRunner:trusted, smokeRunner};
+    tagCandidate:tag, trustedRunner:trusted, smokeRunner, controlRunner:trusted?linux:hosted('linux')};
 }
 function gate(required, results) {
   assert(Array.isArray(required) && required.length && required.every(s=>typeof s==='string' && /^[a-z][a-z0-9-]*$/.test(s)) && new Set(required).size===required.length,'Invalid required stages');
@@ -120,6 +124,6 @@ function gate(required, results) {
   for(const name of required) assert(Object.hasOwn(results,name) && (results[name]==='success'||results[name]?.result==='success'), 'Required stage did not succeed: '+name);
   return true;
 }
-module.exports={assert,sha,refPart,runner,integer,identify,plan,gate,hosted};
+module.exports={assert,sha,refPart,runner,integer,identify,plan,gate,hosted,trustedRouting};
 
 

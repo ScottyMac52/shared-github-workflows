@@ -20,7 +20,7 @@ test('Python shares Phase 1A source and gate and reuses the extracted quality he
   assert.equal(q.steps[0].with.source_object,expr('needs.plan.outputs.source_object'));assert.equal(q.steps[0].with.operation,'checkout');
   const win=q.steps.find(s=>s.id==='portable');assert.match(win.uses,/portable-python@[a-f0-9]{40}$/);assert.equal(win.if,expr("runner.os == 'Windows'"));
   const py=q.steps.find(s=>s.id==='python');assert.equal(py.with.python_path,expr('steps.portable.outputs.python_path'));assert.equal(py.with.runner_environment,expr('runner.environment'));
-  assert.equal(py.uses.split('@')[1],d.jobs.config.steps[1].uses.split('@')[1]);assert.equal(win.uses.split('@')[1],py.uses.split('@')[1]);
+  assert.equal(py.uses.split('@')[1],d.jobs.config.steps.find(s=>s.with?.operation==='validate').uses.split('@')[1]);assert.equal(win.uses.split('@')[1],py.uses.split('@')[1]);
   assert.match(w.jobs.gate.uses,/v1-quality-gate\.yml@[a-f0-9]{40}$/);assert.deepEqual(w.jobs.gate.needs,JSON.parse(w.jobs.gate.with.required_stages));assert.equal(w.jobs.gate.with.stage_results,expr('toJSON(needs)'));
 });
 test('Manual validation runs only on hosted Linux and Windows without releases or persistent runner access',()=>{
