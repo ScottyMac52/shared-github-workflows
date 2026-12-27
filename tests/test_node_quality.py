@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 HERE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE/".github/actions/node-quality"))
-from node_adapter import config, live_smoke_decision, execute
+from node_adapter import config, live_smoke_decision, execute, environment
 from node_metrics import tap, expected_sources, read_lcov
 
 def options(**kwargs):
@@ -77,6 +77,25 @@ class NodeQuality(unittest.TestCase):
         self.assertTrue(live_smoke_decision(o,"push","refs/tags/v1.0.0"))
         o["trusted_runner"]="false"
         with self.assertRaises(ValueError):live_smoke_decision(o,"push","refs/heads/main")
+    def test_npm_configuration_is_isolated_and_uses_distinct_files(self):
+        diag=self.root/"diag";diag.mkdir()
+        temp=self.root/"tools";temp.mkdir()
+        inherited={"NPM_CONFIG_USERCONFIG":"inherited-user","NPM_CONFIG_GLOBALCONFIG":"inherited-global",
+                   "NPM_CONFIG_REGISTRY":"https://example.invalid/","NODE_AUTH_TOKEN":"test-secret",
+                   "NODE_OPTIONS":"--require=untrusted.js","NODE_V8_COVERAGE":"inherited-coverage"}
+        with patch.dict(os.environ,inherited):
+            env=environment(self.root,diag,temp,options())
+        user=Path(env["NPM_CONFIG_USERCONFIG"])
+        global_config=Path(env["NPM_CONFIG_GLOBALCONFIG"])
+        self.assertNotEqual(user.resolve(),global_config.resolve())
+        self.assertEqual(user.parent,temp)
+        self.assertEqual(global_config.parent,temp)
+        self.assertEqual(user.read_bytes(),b"")
+        self.assertEqual(global_config.read_bytes(),b"")
+        self.assertEqual(Path(env["NPM_CONFIG_CACHE"]),temp/"cache")
+        for key in ("NPM_CONFIG_REGISTRY","NODE_AUTH_TOKEN","NODE_OPTIONS","NODE_V8_COVERAGE"):
+            self.assertNotIn(key,env)
+
     def test_missing_npm_test_and_failed_test_command(self):
         node=self.report("","node.exe" if os.name=="nt" else "node")
         diag=self.root/"diag";diag.mkdir()

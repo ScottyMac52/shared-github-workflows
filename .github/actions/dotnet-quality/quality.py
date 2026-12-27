@@ -19,7 +19,7 @@ def trx(path):
     return row
 
 def assembly_coverage(path, assemblies, line_min, branch_min):
-    root = document(path, "coverage")
+    root = document(path, "coverage", allow_cobertura_doctype=True)
     rows, errors = [], []
     for assembly in assemblies:
         packages = [p for p in root.findall("./packages/package") if p.get("name") == assembly]
