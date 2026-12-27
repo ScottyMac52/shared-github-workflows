@@ -715,6 +715,17 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "acceptance_diagnostics_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "acceptance_diagnostics_name": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
@@ -1128,6 +1139,17 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        "acceptance_diagnostics_path": {
+          "type": "string",
+          "required": false,
+          "default": "",
+          "format": "repo-path"
+        },
+        "acceptance_diagnostics_name": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       },
       "outputs": [
