@@ -21,6 +21,10 @@ on:
       os_matrix:
         type: string
         default: both
+      interactive_windows_runner:
+        description: Self-hosted Windows interactive smoke runner JSON (opt-in)
+        type: string
+        default: ''
       hosted_smoke:
         type: boolean
         default: false
@@ -46,6 +50,8 @@ on:
         value: ${{ jobs.plan.outputs.tag_candidate }}
       trusted_runner:
         value: ${{ jobs.plan.outputs.trusted_runner }}
+      smoke_runner:
+        value: ${{ jobs.plan.outputs.smoke_runner }}
       timeout_minutes:
         value: ${{ jobs.plan.outputs.timeout_minutes }}
       retention_days:
@@ -68,13 +74,14 @@ jobs:
       source_object: ${{ steps.plan.outputs.source_object }}
       tag_candidate: ${{ steps.plan.outputs.tag_candidate }}
       trusted_runner: ${{ steps.plan.outputs.trusted_runner }}
+      smoke_runner: ${{ steps.plan.outputs.smoke_runner }}
       timeout_minutes: ${{ steps.plan.outputs.timeout_minutes }}
       retention_days: ${{ steps.plan.outputs.retention_days }}
       concurrency: ${{ steps.plan.outputs.concurrency }}
       cancel_in_progress: ${{ steps.plan.outputs.cancel_in_progress }}
     steps:
       - id: plan
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@49fb7a86439a9a69921e8ec071fc559b27b1058a
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@98183c69cef2ae48475edf3f4203a2367e52bd25
         with:
           operation: plan
           token: ${{ github.token }}
@@ -87,6 +94,7 @@ jobs:
           trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
           os_matrix: ${{ inputs.os_matrix }}
           hosted_smoke: ${{ inputs.hosted_smoke }}
+          interactive_windows_runner: ${{ inputs.interactive_windows_runner }}
           allow_release_runners: ${{ inputs.allow_release_runners }}
           timeout_minutes: ${{ inputs.timeout_minutes }}
           retention_days: ${{ inputs.retention_days }}
