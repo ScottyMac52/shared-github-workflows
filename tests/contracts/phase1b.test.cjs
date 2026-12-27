@@ -52,6 +52,22 @@ test('Phase 1B composes hosted planning, matrix source proof, diagnostic upload 
   assert.ok(!q['continue-on-error']);
   assert.ok(!w.on.workflow_call.secrets);
 });
+test('Legacy Linux coverage artifact is opt-in and exported alongside the immutable gate evidence',()=>{
+  const w=load('.github/workflows/v1-dotnet-ci.yml'),j=w.jobs;
+  assert.equal(w.on.workflow_call.inputs.publish_legacy_coverage_artifact.default,false);
+  const guard=j.config.steps.find(s=>s.name==='Reject incompatible legacy coverage export');
+  assert.equal(guard.if,expr("inputs.publish_legacy_coverage_artifact && (!inputs.linux_tests || !inputs.coverage_required || inputs.coverage_os == 'windows')"));
+  assert.match(guard.run,/exit 1/);
+  const alias=j.quality.steps.find(s=>s.name==='Upload legacy Linux coverage artifact');
+  assert.equal(alias.if,expr("always() && !cancelled() && inputs.publish_legacy_coverage_artifact && matrix.stage == 'linux' && steps.dotnet.outputs.diagnostics_dir != ''"));
+  assert.match(alias.uses,/^actions\/upload-artifact@[a-f0-9]{40}$/);
+  assert.equal(alias.with.name,'coverage');
+  assert.equal(alias.with.path.trim(),['*.opencover.xml','*.cobertura.xml','*.trx'].map(extension=>expr('steps.dotnet.outputs.diagnostics_dir')+'/raw/**/'+extension).join('\n'));
+  assert.equal(alias.with['if-no-files-found'],'error');
+  assert.equal(alias.with.overwrite,false);
+  assert.ok(j.quality.steps.some(s=>s.name==='Upload stage diagnostics'));
+  assert.deepEqual(j.gate.needs,['config','plan','quality','report']);
+});
 test('Manual validation is hosted only and does not create a release or auto-trigger',()=>{
   const w=load('.github/workflows/validate-v1-dotnet.yml');
   assert.deepEqual(Object.keys(w.on),['workflow_dispatch']);
@@ -62,5 +78,10 @@ test('Manual validation is hosted only and does not create a release or auto-tri
   assert.equal(i.with.windows_runner,'["windows-latest"]');
   assert.equal(i.with.allow_release_runners,false);
   assert.equal(i.with.coverage_os,'both');
+  assert.equal(i.with.publish_legacy_coverage_artifact,true);
+  const alias=w.jobs['verify-legacy-coverage'];
+  assert.equal(alias.needs,'integration');
+  assert.equal(alias['runs-on'],'ubuntu-latest');
+  assert.equal(alias.steps[0].with.name,'coverage');
   assert.deepEqual(w.permissions,{contents:'read'});
 });
