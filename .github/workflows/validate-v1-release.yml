@@ -1,0 +1,62 @@
+name: Validate v1 release platform (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  identity:
+    uses: ./.github/workflows/v1-release-identity.yml
+    with:
+      version_policy: numeric-4
+      manifest_path: tests/release-fixture/version.json
+      allow_manifest_release: false
+  quality:
+    name: Provider tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Provider Python tests
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Infrastructure and mocked release transaction tests
+        run: node --test tests/infrastructure/*.test.cjs
+      - name: Install pinned contract parser
+        working-directory: tests/contracts
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Contract and YAML checks
+        working-directory: tests/contracts
+        run: npm test
+  candidate:
+    name: Disposable payload and acceptance (no release)
+    needs: [identity, quality]
+    if: ${{ needs.identity.outputs.release_eligible == 'false' }}
+    uses: ./.github/workflows/v1-package-candidate.yml
+    with:
+      default_branch: main
+      source_commit: ${{ needs.identity.outputs.commit }}
+      quality_result: ${{ needs.quality.result }}
+      version_policy: numeric-4
+      version_manifest: tests/release-fixture/version.json
+      package_profile: scripted
+      package_script: tests/release-fixture/package.ps1
+      acceptance_script: tests/release-fixture/accept.ps1
+      project_name: BIFROST VECTOR
+      installer_output_dir: dist
+      non_installer_paths: '["dist/app.zip"]'
+      checksum_manifest: dist/SHA256SUMS.txt
+      artifact_name: v1-release-fixture
+      retention_days: 3
+      timeout_minutes: 15
+      allow_release_runners: false

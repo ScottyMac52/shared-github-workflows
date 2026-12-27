@@ -1,0 +1,207 @@
+name: V1 sign tested release artifacts
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        required: false
+        default: "main"
+      linux_runner:
+        type: string
+        required: false
+        default: ""
+      windows_runner:
+        type: string
+        required: false
+        default: ""
+      pr_runner_policy:
+        type: string
+        required: false
+        default: "all-hosted"
+      source_commit:
+        type: string
+        required: true
+      release_version:
+        type: string
+        required: true
+      release_tag:
+        type: string
+        required: true
+      quality_result:
+        type: string
+        required: true
+      package_result:
+        type: string
+        required: true
+      artifact_id:
+        type: string
+        required: true
+      artifact_digest:
+        type: string
+        required: true
+      artifact_name:
+        type: string
+        required: true
+      checksum_manifest:
+        type: string
+        required: true
+      signing_mode:
+        type: string
+        required: true
+      signing_profile:
+        type: string
+        required: false
+        default: "authenticode"
+      retention_days:
+        type: number
+        required: false
+        default: 0
+      project_name:
+        type: string
+        required: true
+      non_installer_assets:
+        type: string
+        required: true
+      installer_name:
+        type: string
+        required: true
+      version_policy:
+        type: string
+        required: false
+        default: "numeric-3-or-4"
+      manifest_path:
+        type: string
+        required: false
+        default: ""
+      allow_manifest_release:
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      signing_certificate:
+        required: false
+      signing_password:
+        required: false
+    outputs:
+      artifact_id:
+        description: artifact id
+        value: ${{ jobs.sign.outputs.artifact_id }}
+      artifact_digest:
+        description: artifact digest
+        value: ${{ jobs.sign.outputs.artifact_digest }}
+      installer_name:
+        description: installer name
+        value: ${{ jobs.sign.outputs.installer_name }}
+permissions:
+  contents: read
+jobs:
+  preflight:
+    name: Verify release identity and required gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+      source_object: ${{ steps.verify.outputs.source_object }}
+      version: ${{ steps.verify.outputs.version }}
+      tag: ${{ steps.verify.outputs.tag }}
+      kind: ${{ steps.verify.outputs.kind }}
+      windows_runner: ${{ steps.verify.outputs.windows_runner }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - id: verify
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        with:
+          operation: preflight
+          next_operation: sign
+          token: ${{ github.token }}
+          runner_environment: ${{ runner.environment }}
+          windows_runner_default: ${{ vars.WINDOWS_RUNNER }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          source_commit: ${{ inputs.source_commit }}
+          release_version: ${{ inputs.release_version }}
+          release_tag: ${{ inputs.release_tag }}
+          quality_result: ${{ inputs.quality_result }}
+          package_result: ${{ inputs.package_result }}
+          artifact_id: ${{ inputs.artifact_id }}
+          artifact_digest: ${{ inputs.artifact_digest }}
+          artifact_name: ${{ inputs.artifact_name }}
+          checksum_manifest: ${{ inputs.checksum_manifest }}
+          signing_mode: ${{ inputs.signing_mode }}
+          signing_profile: ${{ inputs.signing_profile }}
+          retention_days: ${{ inputs.retention_days }}
+          project_name: ${{ inputs.project_name }}
+          non_installer_assets: ${{ inputs.non_installer_assets }}
+          installer_name: ${{ inputs.installer_name }}
+          version_policy: ${{ inputs.version_policy }}
+          manifest_path: ${{ inputs.manifest_path }}
+          allow_manifest_release: ${{ inputs.allow_manifest_release }}
+  sign:
+    name: Hosted Authenticode signing
+    needs: [preflight]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact_digest }}
+      installer_name: ${{ steps.sign.outputs.installer_name }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Download exact immutable artifact archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          path: release-raw
+          skip-decompress: true
+          digest-mismatch: error
+      - id: sign
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        with:
+          operation: sign
+          runner_environment: ${{ runner.environment }}
+          signing_certificate: ${{ secrets.signing_certificate }}
+          signing_password: ${{ secrets.signing_password }}
+          resolved_commit: ${{ needs.preflight.outputs.commit }}
+          resolved_object: ${{ needs.preflight.outputs.source_object }}
+          resolved_version: ${{ needs.preflight.outputs.version }}
+          resolved_tag: ${{ needs.preflight.outputs.tag }}
+          resolved_kind: ${{ needs.preflight.outputs.kind }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          source_commit: ${{ inputs.source_commit }}
+          release_version: ${{ inputs.release_version }}
+          release_tag: ${{ inputs.release_tag }}
+          quality_result: ${{ inputs.quality_result }}
+          package_result: ${{ inputs.package_result }}
+          artifact_id: ${{ inputs.artifact_id }}
+          artifact_digest: ${{ inputs.artifact_digest }}
+          artifact_name: ${{ inputs.artifact_name }}
+          checksum_manifest: ${{ inputs.checksum_manifest }}
+          signing_mode: ${{ inputs.signing_mode }}
+          signing_profile: ${{ inputs.signing_profile }}
+          retention_days: ${{ inputs.retention_days }}
+          project_name: ${{ inputs.project_name }}
+          non_installer_assets: ${{ inputs.non_installer_assets }}
+          installer_name: ${{ inputs.installer_name }}
+          version_policy: ${{ inputs.version_policy }}
+          manifest_path: ${{ inputs.manifest_path }}
+          allow_manifest_release: ${{ inputs.allow_manifest_release }}
+      - id: upload
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          name: ${{ inputs.artifact_name }}
+          directory: ${{ steps.sign.outputs.artifact_directory }}
+          source_commit: ${{ needs.preflight.outputs.commit }}
+          retention_days: ${{ inputs.retention_days }}
