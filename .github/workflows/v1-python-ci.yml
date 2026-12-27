@@ -165,7 +165,7 @@ jobs:
         if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -238,20 +238,20 @@ jobs:
         uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@f28c0c042f6786bd726bb6d2b6a65a214760bf67
         with:
           powershell: ${{ endsWith(inputs.validation_script, '.ps1') }}
-      - name: Set up Python on Linux
-        if: ${{ runner.os == 'Linux' }}
+      - name: Set up Python on hosted Linux
+        if: ${{ runner.os == 'Linux' && runner.environment == 'github-hosted' }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ inputs.python_version }}
       - name: Verify and provision portable Windows Python
         if: ${{ runner.os == 'Windows' }}
         id: portable
-        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           version: ${{ inputs.python_windows_version }}
       - name: Execute fixed Python quality profile
         id: python
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -320,7 +320,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/python-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         env:
           SHARED_CI_SUMMARY_DIRECTORY: ${{ steps.report-directory.outputs.report_directory }}
         with:

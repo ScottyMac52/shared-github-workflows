@@ -117,7 +117,7 @@ jobs:
         if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -182,7 +182,7 @@ jobs:
       - name: Verify portable Windows provider runtime
         if: ${{ runner.os == 'Windows' }}
         id: portable
-        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           version: '3.12.10'
       - name: Set up project Node runtime
@@ -192,7 +192,7 @@ jobs:
           package-manager-cache: false
       - name: Execute fixed Node.js quality profile
         id: node
-        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -255,7 +255,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/node-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         env:
           SHARED_CI_SUMMARY_DIRECTORY: ${{ steps.report-directory.outputs.report_directory }}
         with:

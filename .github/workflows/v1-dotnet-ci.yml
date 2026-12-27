@@ -144,7 +144,7 @@ jobs:
         if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -217,11 +217,17 @@ jobs:
         uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@afbf147d0ec45f28520e020d5c054ce6d251cd6e
         with:
           powershell: ${{ endsWith(inputs.validation_script, '.ps1') }}
-      - name: Set up provider Python runtime
-        if: ${{ runner.os == 'Windows' || runner.environment != 'self-hosted' }}
+      - name: Set up hosted Linux provider Python
+        if: ${{ runner.os == 'Linux' && runner.environment == 'github-hosted' }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
+      - name: Verify portable Windows provider Python
+        if: ${{ runner.os == 'Windows' }}
+        id: portable
+        uses: ScottyMac52/shared-github-workflows/.github/actions/portable-python@2e92a4752e9843e460552f0fa556bbc3f39bb565
+        with:
+          version: '3.12.10'
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: ${{ inputs.dotnet_version }}
@@ -229,9 +235,10 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - name: Restore, build, test, validate and report
         id: dotnet
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         with:
           operation: run
+          python_path: ${{ steps.portable.outputs.python_path }}
           stage: ${{ matrix.stage }}
           source_path: ${{ steps.source.outputs.source_path }}
           source_commit: ${{ inputs.source_commit }}
@@ -302,7 +309,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
         env:
           SHARED_CI_SUMMARY_DIRECTORY: ${{ steps.report-directory.outputs.report_directory }}
         with:
