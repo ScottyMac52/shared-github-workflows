@@ -129,3 +129,18 @@ test('candidate build runner opt-in is explicit and never moves hosted acceptanc
   const release=load('.github/workflows/v1-package-windows.yml');
   assert.ok(!release.on.workflow_call.inputs.allow_trusted_candidate_runners);
 });
+
+
+test('failure diagnostics are opt-in and isolated from the accepted release payload',()=>{
+  for(const n of ['v1-package-candidate.yml','v1-package-windows.yml','v1-package-core.yml']){
+    const w=load('.github/workflows/'+n);
+    for(const k of ['acceptance_diagnostics_path','acceptance_diagnostics_name'])assert.equal(w.on.workflow_call.inputs[k].default,'');
+    if(n!=='v1-package-core.yml')assert.equal(w.jobs.package.with.acceptance_diagnostics_path,e('inputs.acceptance_diagnostics_path'));
+    else{
+      const step=w.jobs.accept.steps.find(s=>s.name==='Upload hosted acceptance failure diagnostics');
+      assert.equal(step.if,e("failure() && steps.accept.outputs.diagnostics_directory != ''"));
+      assert.equal(step.with.path,e('steps.accept.outputs.diagnostics_directory'));
+      assert.ok(w.jobs.accept.steps.indexOf(step)<w.jobs.accept.steps.findIndex(s=>s.id==='upload'));
+    }
+  }
+});
