@@ -49,7 +49,8 @@ jobs:
       quality_result: ${{ needs.quality.result }}
       version_policy: numeric-4
       version_manifest: tests/release-fixture/version.json
-      package_profile: scripted
+      package_profile: dotnet-inno
+      dotnet_version: '10.0.x'
       package_script: tests/release-fixture/package.ps1
       acceptance_script: tests/release-fixture/accept.ps1
       acceptance_evidence_path: dist/TEST-EVIDENCE.json
