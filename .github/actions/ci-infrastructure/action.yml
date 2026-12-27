@@ -2,7 +2,7 @@ name: Shared CI infrastructure
 description: Verify source, plan runner matrix, check required stages or prepare immutable diagnostic artifacts.
 inputs:
   operation:
-    description: plan, checkout, gate or artifact
+    description: plan, checkout, gate, artifact or report-directory
     required: true
   token:
     description: Read-only caller repository token for source operations
@@ -87,6 +87,10 @@ outputs:
     description: Configured runner may be used
   smoke_runner:
     description: JSON runner route for separate Windows smoke stage, null when omitted
+  control_runner:
+    description: Verified Linux control-plane runner JSON
+  report_directory:
+    description: Unique workspace-relative temporary report directory
   source_path:
     description: Fresh detached checkout directory
   gate_passed:

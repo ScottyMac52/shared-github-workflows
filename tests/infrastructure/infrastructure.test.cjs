@@ -85,3 +85,11 @@ test('trusted interactive smoke route requires dedicated label; external PR reta
   assert.throws(()=>route(branch(),{interactiveWindowsRunner:'["windows-latest"]'}),/interactive label/);
   assert.deepEqual(route(tag(),{...o,allowReleaseRunners:true}).smokeRunner,['self-hosted','Windows','X64','interactive']);
 });
+
+test('verified control plane uses configured Linux runner only for trusted source',()=>{
+  assert.deepEqual(route(branch()).controlRunner,['self-hosted','Linux','X64']);
+  assert.equal(route(pr()).controlRunner,'ubuntu-latest');
+  assert.equal(route(branch('feature')).controlRunner,'ubuntu-latest');
+  assert.equal(route(branch(),{linuxRunner:''}).controlRunner,'ubuntu-latest');
+  assert.deepEqual(route(tag(),{allowReleaseRunners:true}).controlRunner,['self-hosted','Linux','X64']);
+});

@@ -13,6 +13,9 @@ inputs:
     description: windows runner
     required: false
     default: ""
+  control_plane_runner:
+    description: Linux runner JSON from verified prior provider plan; hosted by default
+    default: '"ubuntu-latest"'
   trusted_pr_actors:
     description: Explicit JSON map of trusted same-repository PR logins to GitHub user IDs
     default: '{}'
