@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {assert,sha}=require('../ci-infrastructure/policy.cjs');
 const {resolve,publishedManifestNoop,requireGates,version,safe,relative}=require('./identity.cjs');
-const {build,accept,sign,extract,validateArtifact,assetNames}=require('./payload.cjs');
+const {build,accept,sign,extract,validateArtifact,assetNames,acceptanceEvidence}=require('./payload.cjs');
 const {publish,client,signStates}=require('./publish.cjs');
 const env=process.env;
 const o=Object.fromEntries(Object.entries(env).filter(([k])=>k.startsWith('INPUT_')).map(([k,v])=>[k.slice(6).toLowerCase(),v]));
@@ -51,6 +51,7 @@ async function main(){
       const names=assetNames({...o,release_version:id.version},o.next_operation==='package');
       if(o.next_operation!=='package')assert(o.installer_name===names.installer,'Expected installer output mismatch');
       if(o.next_operation==='package'){
+        acceptanceEvidence(o,names);
         assert(o.artifact_name&&o.package_script&&(o.installer_required==='false'||o.installer_output_dir),'Package inputs missing');
         relative(o.package_script);if(o.installer_required!=='false')relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
       }

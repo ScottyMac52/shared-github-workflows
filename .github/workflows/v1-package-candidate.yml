@@ -34,6 +34,10 @@ on:
         type: string
         required: false
         default: ""
+      acceptance_evidence_path:
+        type: string
+        required: false
+        default: ""
       artifact_name:
         type: string
         required: true
@@ -112,6 +116,7 @@ jobs:
       package_profile: ${{ inputs.package_profile }}
       package_script: ${{ inputs.package_script }}
       acceptance_script: ${{ inputs.acceptance_script }}
+      acceptance_evidence_path: ${{ inputs.acceptance_evidence_path }}
       artifact_name: ${{ inputs.artifact_name }}
       checksum_manifest: ${{ inputs.checksum_manifest }}
       version_manifest: ${{ inputs.version_manifest }}

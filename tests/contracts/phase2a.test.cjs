@@ -36,7 +36,7 @@ test('manual validation cannot publish or sign or use persistent runners',()=>{
   const w=load('.github/workflows/validate-v1-release.yml');
   assert.deepEqual(Object.keys(w.on),['workflow_dispatch']);assert.deepEqual(w.permissions,{contents:'read'});
   assert.equal(w.jobs.identity.with.allow_manifest_release,false);assert.equal(w.jobs.candidate.with.allow_release_runners,false);
-  assert.deepEqual(w.jobs.quality.strategy.matrix.os,['ubuntu-latest','windows-latest']);assert.deepEqual(Object.keys(w.jobs).sort(),['candidate','identity','quality']);
+  assert.deepEqual(w.jobs.quality.strategy.matrix.os,['ubuntu-latest','windows-latest']);assert.deepEqual(Object.keys(w.jobs).sort(),['candidate','identity','quality','verify-candidate']);
 });
 
 test('published manifest no-op is default-off and exposed only in hosted read-only identity',()=>{
@@ -76,4 +76,20 @@ test('tag manifest policy is default-strict and wired to every release stage',()
   const c=load('.github/workflows/v1-package-candidate.yml');
   assert.equal(c.jobs.package.with.candidate,true);
   assert.ok(!c.jobs.package.with.tag_manifest_policy);
+});
+
+test('post-acceptance evidence is explicit, default-off and verified in the hosted candidate fixture',()=>{
+  for(const n of ['v1-package-windows.yml','v1-package-candidate.yml','v1-package-core.yml']){
+    const w=load('.github/workflows/'+n);
+    assert.equal(w.on.workflow_call.inputs.acceptance_evidence_path.default,'');
+    if(n!=='v1-package-core.yml')assert.equal(w.jobs.package.with.acceptance_evidence_path,e('inputs.acceptance_evidence_path'));
+    else for(const job of Object.values(w.jobs)){
+      for(const step of job.steps||[])if(step.uses?.includes('/release-platform@'))assert.equal(step.with.acceptance_evidence_path,e('inputs.acceptance_evidence_path'));
+    }
+  }
+  const w=load('.github/workflows/validate-v1-release.yml');
+  assert.equal(w.jobs.candidate.with.acceptance_evidence_path,'dist/TEST-EVIDENCE.json');
+  assert.equal(w.jobs['verify-candidate'].needs,'candidate');
+  assert.equal(w.jobs['verify-candidate'].steps[0].with['artifact-ids'],e('needs.candidate.outputs.artifact_id'));
+  assert.equal(w.jobs['verify-candidate'].steps[0].with['digest-mismatch'],'error');
 });
