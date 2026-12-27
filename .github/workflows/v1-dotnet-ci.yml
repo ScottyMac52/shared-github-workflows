@@ -127,7 +127,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@f7bcc72580bdc1c92af571d41cf8e38d29978bec
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -206,7 +206,7 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - name: Restore, build, test, validate and report
         id: dotnet
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@f7bcc72580bdc1c92af571d41cf8e38d29978bec
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
         with:
           operation: run
           stage: ${{ matrix.stage }}
@@ -271,7 +271,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@f7bcc72580bdc1c92af571d41cf8e38d29978bec
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@ea40891eeb6059ae4e219a3b5754202c35d1b258
         with:
           operation: aggregate
           required_stages: ${{ needs.plan.outputs.required_stages }}
