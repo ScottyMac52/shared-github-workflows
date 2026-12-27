@@ -62,26 +62,27 @@ function releaseDecision(i,v,manifest,allow){
   const eligible=allow&&i.kind==='branch'&&i.trusted&&manifest&&i.eventName==='push';
   return {version:v,tag:v?'v'+v:'',eligible:Boolean(eligible),kind:eligible?'manifest':'candidate'};
 }
-function eventIdentity(defaultBranch){
+function eventIdentity(defaultBranch,trustedPrActors='{}'){
   assert(process.env.GITHUB_SERVER_URL==='https://github.com','Unsupported GitHub server');
-  const ctx={event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),repository:process.env.GITHUB_REPOSITORY,eventName:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,sha:process.env.GITHUB_SHA,actor:process.env.GITHUB_ACTOR,triggeringActor:process.env.GITHUB_TRIGGERING_ACTOR};
-  const identity={...identify(ctx,defaultBranch),eventName:ctx.eventName};
+  const ctx={event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),repository:process.env.GITHUB_REPOSITORY,eventName:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,sha:process.env.GITHUB_SHA,actor:process.env.GITHUB_ACTOR,actorId:process.env.GITHUB_ACTOR_ID,triggeringActor:process.env.GITHUB_TRIGGERING_ACTOR};
+  const identity={...identify(ctx,defaultBranch,trustedPrActors),eventName:ctx.eventName};
   return {ctx,identity};
 }
-function trustedCandidateRunner(i, candidate, enabled){
+function trustedCandidateRunner(i, candidate, enabled, prPolicy='all-hosted'){
   assert(typeof candidate==='boolean'&&typeof enabled==='boolean','Invalid candidate runner policy');
-  return candidate&&enabled&&i.kind==='branch'&&i.trusted===true&&i.ref==='refs/heads/'+i.defaultBranch&&['push','workflow_dispatch'].includes(i.eventName);
+  return candidate&&enabled&&((i.kind==='branch'&&i.trusted===true&&i.ref==='refs/heads/'+i.defaultBranch&&['push','workflow_dispatch'].includes(i.eventName)) ||
+    (i.kind==='pr'&&i.eventName==='pull_request'&&i.authorizedPr===true&&prPolicy==='authorized-same-repo'));
 }
-function packageRunner(identity,route,{candidate,allowCandidate,allowRelease}){
+function packageRunner(identity,route,{candidate,allowCandidate,allowRelease,prPolicy='all-hosted'}){
   if(candidate){
-    if(!trustedCandidateRunner(identity,candidate,allowCandidate))return 'windows-latest';
+    if(!trustedCandidateRunner(identity,candidate,allowCandidate,prPolicy))return 'windows-latest';
     assert(route!=='windows-latest','Trusted candidate requires a configured self-hosted Windows runner');
     return route;
   }
   return allowRelease?route:'windows-latest';
 }
 function context(o){
-  const {ctx,identity}=eventIdentity(o.default_branch);
+  const {ctx,identity}=eventIdentity(o.default_branch,o.trusted_pr_actors);
   assert(o.token,'GitHub token is required');
   const opts={identity,remote:'https://github.com/'+ctx.repository+'.git',token:o.token,server:'https://github.com',tempRoot:process.env.RUNNER_TEMP,workspace:process.env.GITHUB_WORKSPACE};
   return {ctx,identity,opts};
@@ -106,7 +107,7 @@ function resolve(o,{validator=false,keep=false,requireRelease=false,candidate=fa
     if(validator&&o.version_validation_script&&v)hook(checkout.path,o.version_validation_script,childEnv({RELEASE_VERSION:v,RELEASE_TAG:result.tag,CI_SOURCE_COMMIT:source.commit}),'Repository version validation failed');
     const route=plan(identity,source,{os:'windows',prPolicy:o.pr_runner_policy||'all-hosted',linuxRunner:o.linux_runner||'',windowsRunner:o.windows_runner||o.windows_runner_default||'',hostedSmoke:false,allowReleaseRunners:o.allow_release_runners==='true',timeout:Number(o.timeout_minutes||60),retention:Number(o.retention_days||0)});
     ok=true;
-    return {...result,commit:source.commit,object:source.object,runner:packageRunner(identity,route.matrix.include[0].runner,{candidate,allowCandidate:o.allow_trusted_candidate_runners==='true',allowRelease:o.allow_release_runners==='true'}),path:keep?checkout.path:''};
+    return {...result,commit:source.commit,object:source.object,runner:packageRunner(identity,route.matrix.include[0].runner,{candidate,allowCandidate:o.allow_trusted_candidate_runners==='true',allowRelease:o.allow_release_runners==='true',prPolicy:o.pr_runner_policy}),path:keep?checkout.path:''};
   }finally{if(checkout&&(!keep||!ok))fs.rmSync(checkout.path,{recursive:true,force:true});}
 }
 // A previously published default-branch manifest version can be a successful

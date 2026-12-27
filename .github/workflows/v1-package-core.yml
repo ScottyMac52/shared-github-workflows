@@ -14,6 +14,10 @@ on:
         type: string
         required: false
         default: ""
+      trusted_pr_actors:
+        description: JSON map of explicitly authorized PR logins to GitHub user IDs
+        type: string
+        default: '{}'
       pr_runner_policy:
         type: string
         required: false
@@ -175,7 +179,7 @@ jobs:
             [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
           fi
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: preflight
           next_operation: package
@@ -187,6 +191,7 @@ jobs:
           linux_runner: ${{ inputs.linux_runner }}
           windows_runner: ${{ inputs.windows_runner }}
           pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
           source_commit: ${{ inputs.source_commit }}
           release_version: ${{ inputs.release_version }}
           release_tag: ${{ inputs.release_tag }}
@@ -227,7 +232,7 @@ jobs:
       installer_name: ${{ steps.build.outputs.installer_name }}
     steps:
       - id: source
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: checkout
           token: ${{ github.token }}
@@ -242,7 +247,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -257,6 +262,7 @@ jobs:
           linux_runner: ${{ inputs.linux_runner }}
           windows_runner: ${{ inputs.windows_runner }}
           pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
           source_commit: ${{ inputs.source_commit }}
           release_version: ${{ inputs.release_version }}
           release_tag: ${{ inputs.release_tag }}
@@ -307,7 +313,7 @@ jobs:
         with:
           python-version: '3.12'
       - id: source
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: checkout
           token: ${{ github.token }}
@@ -322,7 +328,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
@@ -339,6 +345,7 @@ jobs:
           linux_runner: ${{ inputs.linux_runner }}
           windows_runner: ${{ inputs.windows_runner }}
           pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
           source_commit: ${{ inputs.source_commit }}
           release_version: ${{ inputs.release_version }}
           release_tag: ${{ inputs.release_tag }}

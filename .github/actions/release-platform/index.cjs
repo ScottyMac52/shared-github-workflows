@@ -67,8 +67,8 @@ async function main(){
   if(operation==='build'){
     let trustedCandidate=false;
     if(o.runner_environment==='self-hosted'&&!id.eligible&&o.candidate==='true'&&o.allow_trusted_candidate_runners==='true'){
-      const {identity}=eventIdentity(o.default_branch);
-      trustedCandidate=trustedCandidateRunner(identity,true,true)&&identity.expected===id.commit;
+      const {identity}=eventIdentity(o.default_branch,o.trusted_pr_actors);
+      trustedCandidate=trustedCandidateRunner(identity,true,true,o.pr_runner_policy)&&identity.expected===id.commit;
     }
     assert(o.runner_environment==='github-hosted'||(o.runner_environment==='self-hosted'&&((id.eligible&&o.allow_release_runners==='true')||trustedCandidate)),'Unapproved package runner');
     const target=dir(),installer=build(options,id,root(),target);

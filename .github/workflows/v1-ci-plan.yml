@@ -11,6 +11,10 @@ on:
       windows_runner:
         type: string
         default: ''
+      trusted_pr_actors:
+        description: JSON map of explicitly authorized PR logins to GitHub user IDs
+        type: string
+        default: '{}'
       pr_runner_policy:
         type: string
         default: all-hosted
@@ -70,7 +74,7 @@ jobs:
       cancel_in_progress: ${{ steps.plan.outputs.cancel_in_progress }}
     steps:
       - id: plan
-        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@49fb7a86439a9a69921e8ec071fc559b27b1058a
         with:
           operation: plan
           token: ${{ github.token }}
@@ -80,6 +84,7 @@ jobs:
           linux_runner_default: ${{ vars.LINUX_RUNNER }}
           windows_runner_default: ${{ vars.WINDOWS_RUNNER }}
           pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
           os_matrix: ${{ inputs.os_matrix }}
           hosted_smoke: ${{ inputs.hosted_smoke }}
           allow_release_runners: ${{ inputs.allow_release_runners }}

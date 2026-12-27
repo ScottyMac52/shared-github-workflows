@@ -14,6 +14,10 @@ on:
         type: string
         required: false
         default: ""
+      trusted_pr_actors:
+        description: JSON map of explicitly authorized PR logins to GitHub user IDs
+        type: string
+        default: '{}'
       pr_runner_policy:
         type: string
         required: false
@@ -78,7 +82,7 @@ on:
         required: false
         default: "numeric-3-or-4"
       allow_trusted_candidate_runners:
-        description: Use configured Windows runner only for trusted default-branch candidates
+        description: Use configured Windows runner for trusted default-branch or explicitly authorized same-repo PR candidates
         type: boolean
         required: false
         default: false
@@ -129,6 +133,7 @@ jobs:
       linux_runner: ${{ inputs.linux_runner }}
       windows_runner: ${{ inputs.windows_runner }}
       pr_runner_policy: ${{ inputs.pr_runner_policy }}
+      trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
       source_commit: ${{ inputs.source_commit }}
       quality_result: ${{ inputs.quality_result }}
       package_profile: ${{ inputs.package_profile }}

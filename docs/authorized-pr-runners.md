@@ -1,0 +1,7 @@
+# Authorized same-repository PR runners
+
+Default `all-hosted` and legacy private `untrusted-hosted` behavior are unchanged. Explicit opt-in `pr_runner_policy: authorized-same-repo` accepts a JSON object `trusted_pr_actors` mapping lowercase GitHub logins (including explicit bot logins) to immutable numeric GitHub user IDs. It requires the PR head and base repository IDs to match the caller, targets the default branch, and checks PR author, event sender, actor ID and triggering actor. Unknown identities, forks and other bases remain hosted; a trusted PR with a missing or hosted runner configuration fails planning. A verified nonpublication candidate may build on the configured Windows runner with the existing candidate opt-in; acceptance remains hosted and release eligibility is unchanged.
+
+This policy only controls calls through the shared provider. For public repositories, configure runner access restrictions and isolated build-only runners separately; a contributor who can change a workflow may otherwise request a runner directly. Never expose release credentials, production deployment credentials or host-sensitive data to PR jobs. Review authorized automation identities and their write access before enabling PR execution. Do not treat a runner label as a security boundary.
+
+Validate the provider on GitHub, then confirm actual runner names and labels for an authorized human PR, authorized bot PR, external PR and trusted main/tag events. Use workflow dispatch to test the provider; YAML-only consumer changes should not trigger expensive CI.
