@@ -37,8 +37,11 @@ inputs:
   pr_runner_policy:
     description: all-hosted, untrusted-hosted (private), or authorized-same-repo
     default: all-hosted
+  interactive_windows_runner:
+    description: Explicit self-hosted Windows interactive runner JSON for trusted smoke stages; empty keeps hosted behavior
+    default: ''
   hosted_smoke:
-    description: Include separate hosted Windows smoke stage
+    description: Include separate Windows smoke stage
     default: 'false'
   allow_release_runners:
     description: Explicit opt-in to configured runners for a verified new tag
@@ -82,6 +85,8 @@ outputs:
     description: Verified new-tag candidate, not authorization to publish
   trusted_runner:
     description: Configured runner may be used
+  smoke_runner:
+    description: JSON runner route for separate Windows smoke stage, null when omitted
   source_path:
     description: Fresh detached checkout directory
   gate_passed:
