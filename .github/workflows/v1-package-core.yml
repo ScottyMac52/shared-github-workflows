@@ -187,7 +187,7 @@ jobs:
             [[ "$PACKAGE_PROFILE" == dotnet-inno && "$PACKAGE_DOTNET_VERSION" =~ ^[0-9]+\.[0-9]+\.(x|[0-9]+)$ ]] || { echo 'Invalid .NET packaging SDK configuration'; exit 1; }
           fi
       - id: verify
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@d9f02f2b73e787b02aaf932435a74de57de35e10
         with:
           operation: preflight
           control_plane_runner: ${{ inputs.control_plane_runner }}
@@ -248,6 +248,9 @@ jobs:
           default_branch: ${{ inputs.default_branch }}
           source_commit: ${{ needs.preflight.outputs.commit }}
           source_object: ${{ needs.preflight.outputs.source_object }}
+      - name: Prepare PowerShell 7 for self-hosted packaging
+        if: runner.environment == 'self-hosted'
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-windows-powershell@d9f02f2b73e787b02aaf932435a74de57de35e10
       - name: Provision requested .NET SDK for packaging
         if: ${{ inputs.package_profile == 'dotnet-inno' && inputs.dotnet_version != '' }}
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
@@ -256,7 +259,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - id: build
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@d9f02f2b73e787b02aaf932435a74de57de35e10
         with:
           operation: build
           runner_environment: ${{ runner.environment }}
@@ -337,7 +340,7 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - id: accept
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@6bbdf2bac9507f4b64005b23b884d62956e1b72d
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@d9f02f2b73e787b02aaf932435a74de57de35e10
         with:
           operation: accept
           runner_environment: ${{ runner.environment }}
