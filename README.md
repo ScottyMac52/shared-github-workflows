@@ -208,3 +208,7 @@ See [Phase 1C Python quality](docs/architecture/phase-1c-python.md) for isolated
 ### V1 shared Node.js quality adapter
 
 See [Phase 1D Node.js quality](docs/architecture/phase-1d-node.md) for dependency-free defaults, optional npm CI, TAP/JUnit and opt-in LCOV thresholds, shared runner routing and trusted self-hosted live smoke. Validate manually on GitHub-hosted Linux and Windows before migrating consumers.
+
+### V1 shared release platform
+
+See [Phase 2A common release](docs/architecture/phase-2a-release.md) for typed release identity, canonical installer packaging, hosted acceptance, optional Authenticode signing and immutable draft publication. Run the hosted manual-only validation before migrating consumers.

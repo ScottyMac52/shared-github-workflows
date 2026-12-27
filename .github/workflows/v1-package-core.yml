@@ -1,0 +1,317 @@
+name: V1 shared Windows packaging core
+on:
+  workflow_call:
+    inputs:
+      default_branch:
+        type: string
+        required: false
+        default: "main"
+      linux_runner:
+        type: string
+        required: false
+        default: ""
+      windows_runner:
+        type: string
+        required: false
+        default: ""
+      pr_runner_policy:
+        type: string
+        required: false
+        default: "all-hosted"
+      source_commit:
+        type: string
+        required: true
+      release_version:
+        type: string
+        required: false
+        default: ""
+      release_tag:
+        type: string
+        required: false
+        default: ""
+      quality_result:
+        type: string
+        required: true
+      package_profile:
+        type: string
+        required: true
+      package_script:
+        type: string
+        required: true
+      acceptance_script:
+        type: string
+        required: false
+        default: ""
+      artifact_name:
+        type: string
+        required: true
+      checksum_manifest:
+        type: string
+        required: true
+      retention_days:
+        type: number
+        required: false
+        default: 0
+      project_name:
+        type: string
+        required: true
+      installer_output_dir:
+        type: string
+        required: true
+      non_installer_paths:
+        type: string
+        required: true
+      version_policy:
+        type: string
+        required: false
+        default: "numeric-3-or-4"
+      manifest_path:
+        type: string
+        required: false
+        default: ""
+      allow_manifest_release:
+        type: boolean
+        required: false
+        default: false
+      allow_release_runners:
+        type: boolean
+        required: false
+        default: false
+      timeout_minutes:
+        type: number
+        required: false
+        default: 60
+      app_project:
+        type: string
+        required: false
+        default: ""
+      installer_script:
+        type: string
+        required: false
+        default: ""
+      windows_compiler_path:
+        type: string
+        required: false
+        default: ""
+      version_manifest:
+        type: string
+        required: false
+        default: ""
+      candidate:
+        type: boolean
+        required: false
+        default: false
+      installer_required:
+        type: boolean
+        required: false
+        default: true
+    outputs:
+      artifact_id:
+        description: artifact id
+        value: ${{ jobs.accept.outputs.artifact_id }}
+      artifact_digest:
+        description: artifact digest
+        value: ${{ jobs.accept.outputs.artifact_digest }}
+      installer_name:
+        description: installer name
+        value: ${{ jobs.accept.outputs.installer_name }}
+permissions:
+  contents: read
+jobs:
+  preflight:
+    name: Verify release identity and required gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.verify.outputs.commit }}
+      source_object: ${{ steps.verify.outputs.source_object }}
+      version: ${{ steps.verify.outputs.version }}
+      tag: ${{ steps.verify.outputs.tag }}
+      kind: ${{ steps.verify.outputs.kind }}
+      windows_runner: ${{ steps.verify.outputs.windows_runner }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - id: verify
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        with:
+          operation: preflight
+          next_operation: package
+          token: ${{ github.token }}
+          runner_environment: ${{ runner.environment }}
+          windows_runner_default: ${{ vars.WINDOWS_RUNNER }}
+          candidate: ${{ inputs.candidate }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          source_commit: ${{ inputs.source_commit }}
+          release_version: ${{ inputs.release_version }}
+          release_tag: ${{ inputs.release_tag }}
+          quality_result: ${{ inputs.quality_result }}
+          package_profile: ${{ inputs.package_profile }}
+          package_script: ${{ inputs.package_script }}
+          acceptance_script: ${{ inputs.acceptance_script }}
+          artifact_name: ${{ inputs.artifact_name }}
+          checksum_manifest: ${{ inputs.checksum_manifest }}
+          retention_days: ${{ inputs.retention_days }}
+          project_name: ${{ inputs.project_name }}
+          installer_required: ${{ inputs.installer_required }}
+          installer_output_dir: ${{ inputs.installer_output_dir }}
+          non_installer_paths: ${{ inputs.non_installer_paths }}
+          version_policy: ${{ inputs.version_policy }}
+          manifest_path: ${{ inputs.manifest_path }}
+          allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          timeout_minutes: ${{ inputs.timeout_minutes }}
+          app_project: ${{ inputs.app_project }}
+          installer_script: ${{ inputs.installer_script }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path }}
+          version_manifest: ${{ inputs.version_manifest }}
+  build:
+    name: Build canonical Windows payload
+    needs: [preflight]
+    runs-on: ${{ fromJSON(needs.preflight.outputs.windows_runner) }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact_digest }}
+      installer_name: ${{ steps.build.outputs.installer_name }}
+    steps:
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          source_commit: ${{ needs.preflight.outputs.commit }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+      - id: build
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        with:
+          operation: build
+          runner_environment: ${{ runner.environment }}
+          source_path: ${{ steps.source.outputs.source_path }}
+          candidate: ${{ inputs.candidate }}
+          resolved_commit: ${{ needs.preflight.outputs.commit }}
+          resolved_object: ${{ needs.preflight.outputs.source_object }}
+          resolved_version: ${{ needs.preflight.outputs.version }}
+          resolved_tag: ${{ needs.preflight.outputs.tag }}
+          resolved_kind: ${{ needs.preflight.outputs.kind }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          source_commit: ${{ inputs.source_commit }}
+          release_version: ${{ inputs.release_version }}
+          release_tag: ${{ inputs.release_tag }}
+          quality_result: ${{ inputs.quality_result }}
+          package_profile: ${{ inputs.package_profile }}
+          package_script: ${{ inputs.package_script }}
+          acceptance_script: ${{ inputs.acceptance_script }}
+          artifact_name: ${{ inputs.artifact_name }}
+          checksum_manifest: ${{ inputs.checksum_manifest }}
+          retention_days: ${{ inputs.retention_days }}
+          project_name: ${{ inputs.project_name }}
+          installer_required: ${{ inputs.installer_required }}
+          installer_output_dir: ${{ inputs.installer_output_dir }}
+          non_installer_paths: ${{ inputs.non_installer_paths }}
+          version_policy: ${{ inputs.version_policy }}
+          manifest_path: ${{ inputs.manifest_path }}
+          allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          timeout_minutes: ${{ inputs.timeout_minutes }}
+          app_project: ${{ inputs.app_project }}
+          installer_script: ${{ inputs.installer_script }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path }}
+          version_manifest: ${{ inputs.version_manifest }}
+      - id: upload
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          name: ${{ inputs.artifact_name }}-build
+          directory: ${{ steps.build.outputs.artifact_directory }}
+          source_commit: ${{ needs.preflight.outputs.commit }}
+          retention_days: ${{ inputs.retention_days }}
+  accept:
+    name: Hosted acceptance of exact Windows payload
+    needs: [preflight, build]
+    runs-on: windows-latest
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact_digest }}
+      installer_name: ${{ steps.accept.outputs.installer_name }}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - id: source
+        uses: ScottyMac52/shared-github-workflows/.github/actions/ci-infrastructure@b6afcae7299852fcaafe286e7c03bd12fd7c4476
+        with:
+          operation: checkout
+          token: ${{ github.token }}
+          default_branch: ${{ inputs.default_branch }}
+          source_commit: ${{ needs.preflight.outputs.commit }}
+          source_object: ${{ needs.preflight.outputs.source_object }}
+      - name: Download exact immutable artifact archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: release-raw
+          skip-decompress: true
+          digest-mismatch: error
+      - id: accept
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@27c8fe77f93a1d195ea172cf7e1f728f96d0b47e
+        with:
+          operation: accept
+          runner_environment: ${{ runner.environment }}
+          source_path: ${{ steps.source.outputs.source_path }}
+          candidate: ${{ inputs.candidate }}
+          artifact_id: ${{ needs.build.outputs.artifact_id }}
+          artifact_digest: ${{ needs.build.outputs.artifact_digest }}
+          resolved_commit: ${{ needs.preflight.outputs.commit }}
+          resolved_object: ${{ needs.preflight.outputs.source_object }}
+          resolved_version: ${{ needs.preflight.outputs.version }}
+          resolved_tag: ${{ needs.preflight.outputs.tag }}
+          resolved_kind: ${{ needs.preflight.outputs.kind }}
+          default_branch: ${{ inputs.default_branch }}
+          linux_runner: ${{ inputs.linux_runner }}
+          windows_runner: ${{ inputs.windows_runner }}
+          pr_runner_policy: ${{ inputs.pr_runner_policy }}
+          source_commit: ${{ inputs.source_commit }}
+          release_version: ${{ inputs.release_version }}
+          release_tag: ${{ inputs.release_tag }}
+          quality_result: ${{ inputs.quality_result }}
+          package_profile: ${{ inputs.package_profile }}
+          package_script: ${{ inputs.package_script }}
+          acceptance_script: ${{ inputs.acceptance_script }}
+          artifact_name: ${{ inputs.artifact_name }}
+          checksum_manifest: ${{ inputs.checksum_manifest }}
+          retention_days: ${{ inputs.retention_days }}
+          project_name: ${{ inputs.project_name }}
+          installer_required: ${{ inputs.installer_required }}
+          installer_output_dir: ${{ inputs.installer_output_dir }}
+          non_installer_paths: ${{ inputs.non_installer_paths }}
+          version_policy: ${{ inputs.version_policy }}
+          manifest_path: ${{ inputs.manifest_path }}
+          allow_manifest_release: ${{ inputs.allow_manifest_release }}
+          allow_release_runners: ${{ inputs.allow_release_runners }}
+          timeout_minutes: ${{ inputs.timeout_minutes }}
+          app_project: ${{ inputs.app_project }}
+          installer_script: ${{ inputs.installer_script }}
+          windows_compiler_path: ${{ inputs.windows_compiler_path }}
+          version_manifest: ${{ inputs.version_manifest }}
+      - id: upload
+        uses: ScottyMac52/shared-github-workflows/.github/actions/upload-ci-artifact@f28c0c042f6786bd726bb6d2b6a65a214760bf67
+        with:
+          name: ${{ inputs.artifact_name }}
+          directory: ${{ steps.accept.outputs.artifact_directory }}
+          source_commit: ${{ needs.preflight.outputs.commit }}
+          retention_days: ${{ inputs.retention_days }}

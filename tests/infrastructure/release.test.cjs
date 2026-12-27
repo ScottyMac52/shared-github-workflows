@@ -1,0 +1,104 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const root=path.resolve(__dirname,'../..');
+const {version,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
+const {assetNames,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
+const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
+const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
+const id={commit:'a'.repeat(40),object:'b'.repeat(40),version:'1.1.0.0',tag:'v1.1.0.0',eligible:true,kind:'tag'};
+const opts={project_name:'BIFROST VECTOR',release_version:id.version,release_tag:id.tag,installer_name:'bifrost_vector_setup_1.1.0.0.exe',checksum_manifest:'SHA256SUMS.txt',non_installer_assets:'["app.zip"]',quality_result:'success',package_result:'success',release_name:'BIFROST VECTOR',signing_mode:'disabled',allow_owned_draft_resume:'false'};
+process.env.GITHUB_REPOSITORY='example/test';process.env.GITHUB_RUN_ID='42';process.env.GITHUB_RUN_ATTEMPT='1';
+function fixture(t,state='accepted'){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'release-test-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const dir=path.join(root,'payload');fs.mkdirSync(dir);
+  const names=assetNames(opts);
+  for(const n of names.assets)fs.writeFileSync(path.join(dir,n),'fixture '+n);
+  fs.writeFileSync(path.join(dir,names.checksum),checksumText(names.assets.map(n=>fileRecord(dir,n))));
+  fs.writeFileSync(path.join(dir,'release-metadata.json'),JSON.stringify(identity(opts,id,names,state)));
+  artifact({root,relative:'payload',name:'test',runId:'42',attempt:'1',retention:1,commit:id.commit});
+  return {dir,names};
+}
+test('strict version policies, canonical name and unsafe paths',()=>{
+  assert.equal(version('1.1.0.0','numeric-4'),'1.1.0.0');
+  assert.equal(version('1.2.3-beta.1','repo-semver'),'1.2.3-beta.1');
+  for(const v of ['v1.2.3','1.2.03','1.2','1.2.3.4.5','1.2.3-alpha'])assert.throws(()=>version(v,'numeric-3-or-4'));
+  assert.throws(()=>version('1.2.3','numeric-4'));assert.throws(()=>version('1.2.3.4','numeric-3'));
+  assert.equal(assetNames(opts).installer,'bifrost_vector_setup_1.1.0.0.exe');
+  for(const p of ['../x','/absolute','dist/NUL.txt','dist/a.','dist\\x'])assert.throws(()=>relative(p));
+  assert.throws(()=>assetNames({...opts,installer_name:'setup.exe'}));
+  assert.throws(()=>assetNames({...opts,non_installer_assets:'["app.zip","APP.ZIP"]'}));
+});
+test('only verified tag or explicit trusted default-branch push is eligible',()=>{
+  for(const [kind,eventName,trusted,allow,manifest,expected] of [['tag','push',false,false,false,true],['branch','push',true,true,true,true],['branch','workflow_dispatch',true,true,true,false],['branch','push',false,true,true,false],['branch','push',true,false,true,false],['pr','pull_request',true,true,true,false]])
+    assert.equal(releaseDecision({kind,eventName,trusted},id.version,manifest,allow).eligible,expected);
+});
+test('quality, package and signing gates fail closed',()=>{
+  for(const result of ['failure','skipped','cancelled',''])assert.throws(()=>requireGates({...opts,quality_result:result},true));
+  assert.throws(()=>requireGates({...opts,package_result:'failure'},true));
+  assert.throws(()=>signStates({...opts,signing_mode:'required',sign_result:'failure'}));
+  assert.deepEqual(signStates({...opts,signing_mode:'required',sign_result:'success'}),['signed']);
+  assert.throws(()=>validateArtifact('1,2','a'.repeat(64)));assert.throws(()=>validateArtifact('1','bad'));
+});
+test('payload and checksum integrity, exact allowlist, stage gating',t=>{
+  const {dir,names}=fixture(t);
+  assert.equal(verifyPayload(dir,opts,id,names,['accepted']).meta.state,'accepted');
+  assert.throws(()=>verifyPayload(dir,opts,id,names,['signed']));
+  fs.writeFileSync(path.join(dir,names.installer),'tampered');
+  assert.throws(()=>verifyChecksums(dir,names));assert.throws(()=>verifyPayload(dir,opts,id,names,['accepted']));
+});
+test('draft never overwrites public or unrelated releases and requires exact uploaded hashes',()=>{
+  const records=[{path:'app.zip',size:4,sha256:'a'.repeat(64)}],m=marker('example/test','42',id,records,'App','notes'),body='notes\n\n'+m;
+  const draft={id:1,draft:true,tag_name:id.tag,name:'App',body};
+  assert.throws(()=>selectDraft([{...draft,draft:false}],id.tag,m,'App',body,true));
+  assert.throws(()=>selectDraft([{...draft,body:'unrelated'}],id.tag,m,'App',body,true));
+  assert.throws(()=>selectDraft([draft],id.tag,m,'App',body,false));
+  assert.equal(selectDraft([draft],id.tag,m,'App',body,true).id,1);
+  assert.deepEqual(missingAssets([],records),records);
+  const a={name:'app.zip',state:'uploaded',size:4,digest:'sha256:'+'a'.repeat(64)};
+  assert.deepEqual(missingAssets([a],records),[]);
+  for(const v of [{...a,digest:'bad'},{...a,state:'starter'},{...a,name:'other.zip'}])assert.throws(()=>missingAssets([v],records));
+});
+function apiMock(id,{publicRelease=false,uploadFails=false}={}){
+  const assets=[],calls=[];let draft=publicRelease?{id:5,tag_name:id.tag,draft:false}:null;
+  const api={calls,failUpload:uploadFails,async list(p){return p==='/releases'?draft?[draft]:[]:assets;},
+    async request(method,p,body){calls.push([method,p]);if(p.startsWith('/git/ref/'))return {object:{sha:id.object,type:'tag'}};
+      if(method==='POST'&&p==='/releases'){draft={...body,id:5};return draft;}
+      if(method==='PATCH'){draft={...draft,draft:false,html_url:'https://github.com/example/test/releases/tag/'+id.tag};return draft;}
+      return draft;},
+    async upload(_id,name,file){if(api.failUpload&&assets.length>=1)throw Error('mock upload failed');const entry={name,state:'uploaded',size:fs.statSync(file).size,digest:'sha256:'+require(root+'/.github/actions/release-platform/payload.cjs').hash(file)};assets.push(entry);return entry;}};
+  return api;
+}
+test('publication transaction: checks first, draft uploads exact files then finalizes',async t=>{
+  const {dir}=fixture(t),api=apiMock(id);
+  const url=await publish(opts,id,dir,'notes',api,async()=>{});
+  assert.match(url,/releases\/tag\/v1\.1\.0\.0$/);assert.equal(api.calls.filter(x=>x[0]==='PATCH').length,1);
+});
+test('publication refuses existing public release or failed upload without finalizing',async t=>{
+  const {dir}=fixture(t);
+  for(const setup of [{publicRelease:true},{uploadFails:true}]){
+    const api=apiMock(id,setup);
+    await assert.rejects(publish(opts,id,dir,'',api,async()=>{}));
+    assert.ok(!api.calls.some(x=>x[0]==='PATCH'));
+    if(setup.publicRelease)assert.ok(!api.calls.some(x=>x[0]==='POST'));
+  }
+});
+test('source moving before publication prevents all mutations',async t=>{
+  const {dir}=fixture(t),api=apiMock(id);
+  await assert.rejects(publish(opts,id,dir,'',api,async()=>{throw Error('ref moved');}));
+  assert.ok(!api.calls.some(x=>['POST','PATCH'].includes(x[0])));
+});
+
+test('same-run owned draft resumes completed subset without overwriting',async t=>{
+  const {dir}=fixture(t),api=apiMock(id,{uploadFails:true});
+  await assert.rejects(publish(opts,id,dir,'notes',api,async()=>{}));
+  api.failUpload=false;
+  const result=await publish({...opts,allow_owned_draft_resume:'true'},id,dir,'notes',api,async()=>{});
+  assert.match(result,/v1\.1\.0\.0$/);
+  assert.equal(api.calls.filter(x=>x[0]==='POST'&&x[1]==='/releases').length,1);
+});
+test('required and incomplete signing fail before touching payload',t=>{
+  const {dir}=fixture(t);
+  assert.throws(()=>sign({...opts,signing_mode:'required',signing_profile:'authenticode'},id,dir,'',''),/Required signing/);
+  assert.throws(()=>sign({...opts,signing_mode:'optional',signing_profile:'authenticode'},id,dir,'certificate',''),/Incomplete signing/);
+  assert.equal(verifyPayload(dir,opts,id,assetNames(opts),['accepted']).meta.state,'accepted');
+});

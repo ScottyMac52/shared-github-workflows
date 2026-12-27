@@ -72,3 +72,7 @@ See [shared .NET quality adapter](phase-1b-dotnet.md) for the implemented v1 .NE
 ## Phase 1C Python adapter
 
 See [shared Python quality adapter](phase-1c-python.md) for service-account-safe portable Python, independent quality gates, optional hosted Chromium/desktop acceptance, shared diagnostics, and additive optional inputs. Phase 2 remains responsible for release identity and actual release packaging/publishing.
+
+## Phase 2A release platform
+
+See [common release identity, packaging, signing and publication](phase-2a-release.md) for the implemented v1 release contracts and additive optional inputs. Service deployment remains Phase 2B. Legacy interfaces are unchanged.

@@ -1,0 +1,92 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const {assert,sha,identify,plan,gate}=require('../ci-infrastructure/policy.cjs');
+const {verifySource}=require('../ci-infrastructure/source.cjs');
+function version(value,policy){
+  assert(typeof value==='string'&&value.length<=128,'Missing/oversized version');
+  const n='(?:0|[1-9][0-9]*)';
+  const numeric=new RegExp('^'+n+'\\.'+n+'\\.'+n+(policy==='numeric-4'?'\\.'+n:policy==='numeric-3-or-4'?'(?:\\.'+n+')?':'')+'$');
+  const semver=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+  assert(['numeric-3','numeric-4','numeric-3-or-4','repo-semver'].includes(policy),'Invalid version policy');
+  assert((policy==='repo-semver'?semver:numeric).test(value),'Version does not satisfy '+policy);
+  return value;
+}
+function relative(s){
+  assert(typeof s==='string'&&s.length<=240&&/^[A-Za-z0-9_][A-Za-z0-9_. -]*(?:\/[A-Za-z0-9_][A-Za-z0-9_. -]*)*$/.test(s)&&s.split('/').every(p=>!/[ .]$/.test(p)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)), 'Unsafe relative path');
+  return s;
+}
+function safe(root,s,kind='file'){
+  relative(s);let p=fs.realpathSync(root);
+  for(const part of s.split('/')){p=path.join(p,part);const st=fs.lstatSync(p);assert(!st.isSymbolicLink(),'Linked paths forbidden');}
+  const st=fs.lstatSync(p);assert(kind==='dir'?st.isDirectory():st.isFile(),'Missing '+kind+': '+s);
+  assert(path.relative(fs.realpathSync(root),fs.realpathSync(p)).split(path.sep)[0]!=='..','Path escaped root');
+  return p;
+}
+function run(program,args,cwd,env,message){
+  const r=spawnSync(program,args,{cwd,env,stdio:'inherit',windowsHide:true,shell:false});
+  assert(!r.error&&r.status===0,message);
+}
+function childEnv(extra={}){
+  const keys=['PATH','Path','PATHEXT','SystemRoot','SYSTEMROOT','WINDIR','ComSpec','COMSPEC','PROGRAMFILES','ProgramFiles','ProgramFiles(x86)','ProgramW6432','TEMP','TMP','TMPDIR','HOME','USERPROFILE','LOCALAPPDATA','APPDATA','CI','RUNNER_OS','RUNNER_ARCH','RUNNER_TEMP','RUNNER_TOOL_CACHE','DOTNET_ROOT','INNO_SETUP_ISCC','NUMBER_OF_PROCESSORS','LANG','LC_ALL'];
+  return Object.assign(Object.fromEntries(keys.filter(k=>process.env[k]!==undefined).map(k=>[k,process.env[k]])),extra);
+}
+function manifestVersion(root,s,policy){
+  const file=safe(root,s);assert(fs.statSync(file).size<=1024*1024,'Version manifest too large');
+  let v;
+  if(s.endsWith('.json'))v=JSON.parse(fs.readFileSync(file,'utf8')).version;
+  else if(s.endsWith('.toml')){
+    const r=spawnSync(process.platform==='win32'?'python':'python3',['-I','-c','import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["project"]["version"])',file],{encoding:'utf8',env:childEnv(),windowsHide:true,maxBuffer:16384});
+    assert(!r.error&&r.status===0,'Invalid static pyproject version');v=r.stdout.trim();
+  }else throw Error('Manifest must be JSON or PEP 621 TOML');
+  return version(v,policy);
+}
+function hook(root,s,env,message){
+  const file=safe(root,s),ext=path.extname(file).toLowerCase();
+  if(ext==='.ps1')run('pwsh',['-NoLogo','-NoProfile','-NonInteractive','-File',file],root,env,message);
+  else if(['.js','.cjs','.mjs'].includes(ext))run(process.env.PROVIDER_NODE_EXECUTABLE||process.execPath,[file],root,env,message);
+  else if(ext==='.py')run(process.platform==='win32'?'python':'python3',['-I',file],root,env,message);
+  else throw Error('Unsupported reviewed hook type');
+}
+function releaseDecision(i,v,manifest,allow){
+  assert(typeof allow==='boolean','Invalid manifest release switch');
+  if(i.kind==='tag')return {version:v,tag:'v'+v,eligible:true,kind:'tag'};
+  const eligible=allow&&i.kind==='branch'&&i.trusted&&manifest&&i.eventName==='push';
+  return {version:v,tag:v?'v'+v:'',eligible:Boolean(eligible),kind:eligible?'manifest':'candidate'};
+}
+function context(o){
+  assert(process.env.GITHUB_SERVER_URL==='https://github.com','Unsupported GitHub server');
+  const ctx={event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),repository:process.env.GITHUB_REPOSITORY,eventName:process.env.GITHUB_EVENT_NAME,ref:process.env.GITHUB_REF,sha:process.env.GITHUB_SHA,actor:process.env.GITHUB_ACTOR,triggeringActor:process.env.GITHUB_TRIGGERING_ACTOR};
+  const identity={...identify(ctx,o.default_branch),eventName:ctx.eventName};
+  assert(o.token,'GitHub token is required');
+  const opts={identity,remote:'https://github.com/'+ctx.repository+'.git',token:o.token,server:'https://github.com',tempRoot:process.env.RUNNER_TEMP,workspace:process.env.GITHUB_WORKSPACE};
+  return {ctx,identity,opts};
+}
+function resolve(o,{validator=false,keep=false,requireRelease=false,candidate=false}={}){
+  const {identity,opts}=context(o);
+  const source=verifySource(opts);
+  if(o.source_commit)assert(sha(o.source_commit)===source.commit,'Expected source does not match verified ref');
+  let checkout,ok=false;
+  try{
+    if(o.manifest_path||o.version_validation_script&&validator||keep)
+      checkout=verifySource({...opts,checkout:true,expectedCommit:source.commit,expectedObject:source.object});
+    const policy=o.version_policy;
+    assert(['numeric-3','numeric-4','numeric-3-or-4','repo-semver'].includes(policy),'Invalid version policy');
+    const mv=o.manifest_path?manifestVersion(checkout.path,o.manifest_path,policy):'';
+    const v=identity.kind==='tag'?version(identity.ref.slice(11),policy):mv;
+    if(identity.kind==='tag'&&mv)assert(mv===v,'Tag and manifest version differ');
+    const result=releaseDecision(identity,v,!!o.manifest_path,o.allow_manifest_release==='true');
+    if(requireRelease)assert(result.eligible&&!!v,'Publication requires new trusted version tag or explicit default-branch manifest release');
+    if(candidate)assert(!result.eligible&&identity.kind!=='tag'&&!!v,'Candidate requires a non-release ref and manifest version');
+    if(o.release_version)assert(o.release_version===v,'Release version mismatch');
+    if(o.release_tag)assert(o.release_tag===result.tag,'Release tag mismatch');
+    if(validator&&o.version_validation_script&&v)hook(checkout.path,o.version_validation_script,childEnv({RELEASE_VERSION:v,RELEASE_TAG:result.tag,CI_SOURCE_COMMIT:source.commit}),'Repository version validation failed');
+    const route=plan(identity,source,{os:'windows',prPolicy:o.pr_runner_policy||'all-hosted',linuxRunner:o.linux_runner||'',windowsRunner:o.windows_runner||o.windows_runner_default||'',hostedSmoke:false,allowReleaseRunners:o.allow_release_runners==='true',timeout:Number(o.timeout_minutes||60),retention:Number(o.retention_days||0)});
+    ok=true;
+    return {...result,commit:source.commit,object:source.object,runner:candidate||o.allow_release_runners!=='true'?'windows-latest':route.matrix.include[0].runner,path:keep?checkout.path:''};
+  }finally{if(checkout&&(!keep||!ok))fs.rmSync(checkout.path,{recursive:true,force:true});}
+}
+function requireGates(o,packageGate=false){
+  const results={quality:o.quality_result};if(packageGate)results.package=o.package_result;
+  gate(Object.keys(results),results);
+}
+module.exports={version,relative,safe,childEnv,hook,releaseDecision,context,resolve,requireGates,run};

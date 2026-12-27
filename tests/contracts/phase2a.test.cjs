@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),YAML=require('yaml');
+const root=path.resolve(__dirname,'../..');
+const load=p=>{const d=YAML.parseDocument(fs.readFileSync(path.join(root,p),'utf8'),{version:'1.2',uniqueKeys:true});assert.equal(d.errors.length,0,d.errors.map(e=>e.message).join('\n'));return d.toJS();};
+const e=s=>'$'+'{{ '+s+' }}';
+test('Phase 2A exposes exactly the typed release contracts',()=>{
+  const c=JSON.parse(fs.readFileSync(path.join(root,'contracts/v1.json'),'utf8'));
+  for(const n of ['v1-release-identity.yml','v1-package-windows.yml','v1-package-candidate.yml','v1-sign-artifacts.yml','v1-publish-artifacts.yml']){
+    const spec=c.workflows[n],w=load('.github/workflows/'+n),defs=Object.assign({},...spec.sets.map(s=>c.inputSets[s]),spec.inputs),actual=w.on.workflow_call.inputs;
+    assert.deepEqual(Object.keys(actual).sort(),Object.keys(defs).sort(),n);
+    for(const [k,v] of Object.entries(defs)){assert.equal(actual[k].type,v.type,k);assert.equal(actual[k].required,v.required,k);if(Object.hasOwn(v,'default'))assert.equal(actual[k].default,v.default,k);}
+    assert.deepEqual(Object.keys(w.on),['workflow_call']);assert.deepEqual(w.permissions,{contents:'read'});
+    assert.deepEqual(Object.keys(w.on.workflow_call.outputs),spec.outputs);
+    assert.deepEqual(Object.keys(w.on.workflow_call.secrets||{}).sort(),Object.keys(spec.secrets||{}).sort());
+  }
+});
+test('candidate and release share one packaging core; acceptance is hosted and exact artifact-bound',()=>{
+  for(const [n,v] of [['v1-package-windows.yml',false],['v1-package-candidate.yml',true]]){
+    const w=load('.github/workflows/'+n);assert.equal(w.jobs.package.uses,'./.github/workflows/v1-package-core.yml');assert.equal(w.jobs.package.with.candidate,v);
+  }
+  const w=load('.github/workflows/v1-package-core.yml'),b=w.jobs.build,a=w.jobs.accept;
+  assert.deepEqual(b.needs,['preflight']);assert.equal(b['runs-on'],e('fromJSON(needs.preflight.outputs.windows_runner)'));
+  assert.deepEqual(a.needs,['preflight','build']);assert.equal(a['runs-on'],'windows-latest');
+  assert.equal(b.steps[0].with.source_object,e('needs.preflight.outputs.source_object'));
+  const download=a.steps.find(s=>s.with?.['artifact-ids']);assert.equal(download.with['artifact-ids'],e('needs.build.outputs.artifact_id'));assert.equal(download.with['skip-decompress'],true);assert.equal(download.with['digest-mismatch'],'error');
+  assert.equal(a.steps.find(s=>s.id==='accept').with.artifact_digest,e('needs.build.outputs.artifact_digest'));
+  assert.equal(w.on.workflow_call.outputs.artifact_id.value,e('jobs.accept.outputs.artifact_id'));
+});
+test('only publisher receives contents write; signing isolated and publication serialized',()=>{
+  const s=load('.github/workflows/v1-sign-artifacts.yml'),p=load('.github/workflows/v1-publish-artifacts.yml');
+  assert.equal(s.jobs.sign['runs-on'],'windows-latest');assert.deepEqual(s.jobs.sign.permissions,{contents:'read'});assert.equal(s.jobs.sign.steps.find(x=>x.id==='sign').with.signing_certificate,e('secrets.signing_certificate'));
+  assert.deepEqual(p.jobs.preflight.permissions,{contents:'read'});assert.deepEqual(p.jobs.publish.permissions,{contents:'write'});assert.equal(p.jobs.publish['runs-on'],'ubuntu-latest');assert.equal(p.concurrency['cancel-in-progress'],false);
+  assert.ok(!p.jobs.publish.steps.some(x=>x.run));assert.equal(p.jobs.publish.steps.find(x=>x.id==='publish').with.artifact_digest,e('inputs.artifact_digest'));
+});
+test('manual validation cannot publish or sign or use persistent runners',()=>{
+  const w=load('.github/workflows/validate-v1-release.yml');
+  assert.deepEqual(Object.keys(w.on),['workflow_dispatch']);assert.deepEqual(w.permissions,{contents:'read'});
+  assert.equal(w.jobs.identity.with.allow_manifest_release,false);assert.equal(w.jobs.candidate.with.allow_release_runners,false);
+  assert.deepEqual(w.jobs.quality.strategy.matrix.os,['ubuntu-latest','windows-latest']);assert.deepEqual(Object.keys(w.jobs).sort(),['candidate','identity','quality']);
+});
