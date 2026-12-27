@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
 const {version,releaseDecision,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
-const {assetNames,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity}=require(root+'/.github/actions/release-platform/payload.cjs');
+const {assetNames,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
 const id={commit:'a'.repeat(40),object:'b'.repeat(40),version:'1.1.0.0',tag:'v1.1.0.0',eligible:true,kind:'tag'};
@@ -60,12 +60,12 @@ test('draft never overwrites public or unrelated releases and requires exact upl
 });
 function apiMock(id,{publicRelease=false,uploadFails=false}={}){
   const assets=[],calls=[];let draft=publicRelease?{id:5,tag_name:id.tag,draft:false}:null;
-  const api={calls,async list(p){return p==='/releases'?draft?[draft]:[]:assets;},
+  const api={calls,failUpload:uploadFails,async list(p){return p==='/releases'?draft?[draft]:[]:assets;},
     async request(method,p,body){calls.push([method,p]);if(p.startsWith('/git/ref/'))return {object:{sha:id.object,type:'tag'}};
       if(method==='POST'&&p==='/releases'){draft={...body,id:5};return draft;}
       if(method==='PATCH'){draft={...draft,draft:false,html_url:'https://github.com/example/test/releases/tag/'+id.tag};return draft;}
       return draft;},
-    async upload(_id,name,file){if(uploadFails)throw Error('mock upload failed');const entry={name,state:'uploaded',size:fs.statSync(file).size,digest:'sha256:'+require(root+'/.github/actions/release-platform/payload.cjs').hash(file)};assets.push(entry);return entry;}};
+    async upload(_id,name,file){if(api.failUpload&&assets.length>=1)throw Error('mock upload failed');const entry={name,state:'uploaded',size:fs.statSync(file).size,digest:'sha256:'+require(root+'/.github/actions/release-platform/payload.cjs').hash(file)};assets.push(entry);return entry;}};
   return api;
 }
 test('publication transaction: checks first, draft uploads exact files then finalizes',async t=>{
@@ -86,4 +86,19 @@ test('source moving before publication prevents all mutations',async t=>{
   const {dir}=fixture(t),api=apiMock(id);
   await assert.rejects(publish(opts,id,dir,'',api,async()=>{throw Error('ref moved');}));
   assert.ok(!api.calls.some(x=>['POST','PATCH'].includes(x[0])));
+});
+
+test('same-run owned draft resumes completed subset without overwriting',async t=>{
+  const {dir}=fixture(t),api=apiMock(id,{uploadFails:true});
+  await assert.rejects(publish(opts,id,dir,'notes',api,async()=>{}));
+  api.failUpload=false;
+  const result=await publish({...opts,allow_owned_draft_resume:'true'},id,dir,'notes',api,async()=>{});
+  assert.match(result,/v1\.1\.0\.0$/);
+  assert.equal(api.calls.filter(x=>x[0]==='POST'&&x[1]==='/releases').length,1);
+});
+test('required and incomplete signing fail before touching payload',t=>{
+  const {dir}=fixture(t);
+  assert.throws(()=>sign({...opts,signing_mode:'required',signing_profile:'authenticode'},id,dir,'',''),/Required signing/);
+  assert.throws(()=>sign({...opts,signing_mode:'optional',signing_profile:'authenticode'},id,dir,'certificate',''),/Incomplete signing/);
+  assert.equal(verifyPayload(dir,opts,id,assetNames(opts),['accepted']).meta.state,'accepted');
 });

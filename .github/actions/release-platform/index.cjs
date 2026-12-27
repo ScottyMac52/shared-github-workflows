@@ -52,7 +52,7 @@ async function main(){
         relative(o.package_script);relative(o.installer_output_dir);if(o.acceptance_script)relative(o.acceptance_script);
       }
     }
-    for(const [k,v] of Object.entries({commit:id.commit,source_object:id.object,version:id.version,tag:id.tag,release_eligible:id.eligible?'true':'false',kind:id.kind,windows_runner:id.runner}))out(k,v);
+    for(const [k,v] of Object.entries({commit:id.commit,source_object:id.object,version:id.version,tag:id.tag,release_eligible:id.eligible?'true':'false',kind:id.kind,windows_runner:JSON.stringify(id.runner)}))out(k,v);
     return;
   }
   const id=idFromInputs();
