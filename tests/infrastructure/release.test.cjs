@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
 const {version,selectReleaseVersion,releaseDecision,trustedCandidateRunner,packageRunner,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
-const {assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
+const {copyFailureDiagnostics,assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
 const id={commit:'a'.repeat(40),object:'b'.repeat(40),version:'1.1.0.0',tag:'v1.1.0.0',eligible:true,kind:'tag'};
@@ -230,4 +230,19 @@ test('candidate routing permits only opt-in verified trusted default-branch buil
   for(const i of cases)assert.equal(packageRunner(i,runner,opted),'windows-latest');
   assert.equal(packageRunner(trusted,runner,{...opted,candidate:false}),'windows-latest');
   assert.deepEqual(packageRunner(trusted,runner,{...opted,candidate:false,allowRelease:true}),runner);
+});
+
+
+test('acceptance failure diagnostics copy only bounded regular checkout files',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'acceptance-diagnostics-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const source=path.join(dir,'source');fs.mkdirSync(source);
+  const dest=path.join(dir,'target'),diagnostics=path.join(source,'diagnostics');fs.mkdirSync(diagnostics);fs.mkdirSync(path.join(diagnostics,'case1'));
+  fs.writeFileSync(path.join(diagnostics,'case1','comparison.png'),'fixture');
+  assert.equal(copyFailureDiagnostics(source,'missing',dest),false);
+  assert.equal(copyFailureDiagnostics(source,'diagnostics',dest),true);
+  assert.equal(fs.readFileSync(path.join(dest,'case1','comparison.png'),'utf8'),'fixture');
+  assert.throws(()=>copyFailureDiagnostics(source,'../outside',path.join(dir,'bad')));
+  fs.mkdirSync(path.join(source,'empty'));assert.equal(copyFailureDiagnostics(source,'empty',path.join(dir,'empty')),false);
+  fs.symlinkSync(diagnostics,path.join(source,'linked'),'junction');
+  assert.throws(()=>copyFailureDiagnostics(source,'linked',path.join(dir,'linked')));
 });
