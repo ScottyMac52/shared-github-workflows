@@ -75,7 +75,7 @@ jobs:
         with:
           python-version: '3.12'
       - id: identity
-        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@36faa9e39507b2527025db84ef3a5a91e8150c09
+        uses: ScottyMac52/shared-github-workflows/.github/actions/release-platform@f132ff50a66b9043ecd48d78ba09cf375436cfc8
         with:
           operation: identify
           token: ${{ github.token }}
