@@ -21,6 +21,10 @@ inputs:
     description: version policy
     required: false
     default: "numeric-3-or-4"
+  tag_manifest_policy:
+    description: Require matching manifest version by default; tag-authoritative explicitly uses a validated tag version
+    required: false
+    default: "require-match"
   manifest_path:
     description: manifest path
     required: false
