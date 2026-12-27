@@ -14,6 +14,10 @@ on:
         type: string
         required: false
         default: ""
+      interactive_windows_runner:
+        description: Self-hosted Windows interactive smoke runner JSON (opt-in)
+        type: string
+        default: ''
       trusted_pr_actors:
         description: JSON map of explicitly authorized PR logins to GitHub user IDs
         type: string
@@ -183,13 +187,14 @@ jobs:
           project_directory: ${{ inputs.project_directory }}
   plan:
     needs: config
-    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@67dc6abea875361eef838b2e994986fdac899d71
+    uses: ScottyMac52/shared-github-workflows/.github/workflows/v1-ci-plan.yml@e0e6a800a836cb4a46fd2c1a3f5b6d273b396dff
     with:
       default_branch: ${{ inputs.default_branch }}
       linux_runner: ${{ inputs.linux_runner }}
       windows_runner: ${{ inputs.windows_runner }}
       pr_runner_policy: ${{ inputs.pr_runner_policy }}
       trusted_pr_actors: ${{ inputs.trusted_pr_actors }}
+      interactive_windows_runner: ${{ inputs.interactive_windows_runner }}
       os_matrix: both
       hosted_smoke: ${{ inputs.browser_smoke }}
       allow_release_runners: ${{ inputs.allow_release_runners }}
@@ -216,6 +221,9 @@ jobs:
           default_branch: ${{ inputs.default_branch }}
           source_commit: ${{ needs.plan.outputs.source_commit }}
           source_object: ${{ needs.plan.outputs.source_object }}
+      - name: Verify interactive Windows desktop before smoke
+        if: ${{ matrix.stage == 'windows-smoke' && runner.environment == 'self-hosted' }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/verify-interactive-windows@98183c69cef2ae48475edf3f4203a2367e52bd25
       - name: Prepare self-hosted Linux tools
         if: ${{ runner.os == 'Linux' && runner.environment == 'self-hosted' }}
         uses: ScottyMac52/shared-github-workflows/.github/actions/setup-linux-tools@f28c0c042f6786bd726bb6d2b6a65a214760bf67
