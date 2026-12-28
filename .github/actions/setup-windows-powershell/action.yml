@@ -1,0 +1,9 @@
+name: Set up PowerShell 7 on Windows
+description: Locate installed or cached PowerShell 7, or provision the official SHA256-verified portable ZIP without machine-wide changes.
+runs:
+  using: composite
+  steps:
+    - name: Locate or provision PowerShell 7
+      shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
+      run: |
+        & (Join-Path $env:GITHUB_ACTION_PATH 'setup.ps1')

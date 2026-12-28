@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'../..');
-const {version,selectReleaseVersion,releaseDecision,trustedCandidateRunner,packageRunner,relative,requireGates}=require(root+'/.github/actions/release-platform/identity.cjs');
+const {version,selectReleaseVersion,releaseDecision,trustedCandidateRunner,packageRunner,relative,requireGates,run}=require(root+'/.github/actions/release-platform/identity.cjs');
 const {copyFailureDiagnostics,assetNames,acceptanceEvidence,checksumText,fileRecord,verifyPayload,verifyChecksums,validateArtifact,identity,accept,sign}=require(root+'/.github/actions/release-platform/payload.cjs');
 const {marker,selectDraft,missingAssets,signStates,publish}=require(root+'/.github/actions/release-platform/publish.cjs');
 const {artifact}=require(root+'/.github/actions/ci-infrastructure/artifacts.cjs');
@@ -255,4 +255,9 @@ test('authorized PR candidate routing never authorizes publication',()=>{
   assert.equal(packageRunner(i,r,{...o,prPolicy:'all-hosted'}),'windows-latest');
   assert.throws(()=>packageRunner(i,'windows-latest',o),/configured self-hosted/);
   assert.equal(releaseDecision(i,'1.2.3',true,true).eligible,false);
+});
+
+test('release hook launch and nonzero exit retain actionable diagnostics',()=>{
+  assert.throws(()=>run('provider-nonexistent-release-tool-5ae5a2',[],root,{},'Package hook failed'),/Package hook failed: ENOENT/);
+  assert.throws(()=>run(process.execPath,['-e','process.exit(17)'],root,process.env,'Package hook failed'),/Package hook failed: exit 17/);
 });
