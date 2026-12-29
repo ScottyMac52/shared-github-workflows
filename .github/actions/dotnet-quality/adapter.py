@@ -56,7 +56,8 @@ def config(o):
 def hook(script, stage):
     suffix = script.suffix.lower()
     if suffix == ".ps1":
-        return ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", script]
+        return ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive",
+                *(["-ExecutionPolicy", "RemoteSigned"] if stage != "linux" else []), "-File", script]
     if suffix == ".py":
         return [sys.executable, script]
     require(stage == "linux", "Bash hooks are Linux only")

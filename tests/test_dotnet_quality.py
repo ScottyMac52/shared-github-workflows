@@ -186,7 +186,11 @@ class DotnetQualityTests(unittest.TestCase):
         self.assertTrue(tests)
         self.assertTrue(any("OpenCover" in e for e in errors))
     def test_hook_is_fixed_argv_and_no_tokens(self):
-        self.assertEqual(adapter.hook(Path("script.ps1"), "windows")[-2:], ["-File", Path("script.ps1")])
+        for stage in ("windows", "windows-smoke"):
+            self.assertEqual(adapter.hook(Path("script.ps1"), stage),
+                             ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", Path("script.ps1")])
+        self.assertEqual(adapter.hook(Path("script.ps1"), "linux"),
+                         ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", Path("script.ps1")])
         with self.assertRaises(ValueError):
             adapter.hook(Path("script.sh"), "windows")
         with patch.dict(os.environ, {"GITHUB_TOKEN":"secret","ACTIONS_RUNTIME_TOKEN":"secret","INPUT_TOKEN":"secret"}):
@@ -194,6 +198,17 @@ class DotnetQualityTests(unittest.TestCase):
             self.assertNotIn("GITHUB_TOKEN", env)
             self.assertNotIn("ACTIONS_RUNTIME_TOKEN", env)
             self.assertNotIn("INPUT_TOKEN", env)
+    def test_hook_launch_and_exit_failure_are_logged(self):
+        from contextlib import redirect_stdout
+        import io
+        for command, expected in (([sys.executable, "-c", "raise SystemExit(17)"], "exit code 17"),
+                                  ([str(self.root / "missing-executable")], "could not launch")):
+            with self.subTest(command=command), redirect_stdout(io.StringIO()) as console:
+                log = self.root / "logs/hook-000.log"
+                self.assertFalse(adapter.invoke(command, self.root, os.environ.copy(), log))
+                self.assertIn(expected, console.getvalue())
+                self.assertTrue(log.is_file())
+
     def test_report_escapes_untrusted_content(self):
         quality.publish(self.root / "report", "linux", [], [], [], ["<script>alert(1)</script>"])
         text = (self.root/"report/index.html").read_text()

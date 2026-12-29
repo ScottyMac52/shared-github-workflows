@@ -58,10 +58,14 @@ def invoke(args, cwd, env, log):
     print("Running " + log.stem, flush=True)
     with log.open("wb") as stream:
         try:
-            return subprocess.run([str(a) for a in args], cwd=cwd, env=env, stdout=stream,
-                                  stderr=subprocess.STDOUT, shell=False, check=False).returncode == 0
+            result = subprocess.run([str(a) for a in args], cwd=cwd, env=env, stdout=stream,
+                                    stderr=subprocess.STDOUT, shell=False, check=False)
+            if result.returncode != 0:
+                print(f"{log.stem} failed (exit code {result.returncode}); see stage diagnostics.", flush=True)
+            return result.returncode == 0
         except OSError as exc:
             stream.write(str(exc).encode("utf-8", errors="replace"))
+            print(f"{log.stem} could not launch (errno {exc.errno}, winerror {getattr(exc, 'winerror', None)}); see stage diagnostics.", flush=True)
             return False
 
 def verified_manifest(directory, commit, run_id, attempt):
