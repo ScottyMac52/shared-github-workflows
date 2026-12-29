@@ -144,7 +144,7 @@ jobs:
         if: runner.environment != 'self-hosted'
         with:
           python-version: '3.12'
-      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
+      - uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@c45d6cafe59ce3b78fe5fc5c0fa8206ba7b62579
         with:
           operation: validate
           source_commit: ${{ inputs.source_commit }}
@@ -222,6 +222,11 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
+      - name: Prepare PowerShell 7 for Windows validation hooks
+        if: ${{ runner.os == 'Windows' && (endsWith(inputs.validation_script, '.ps1') || endsWith(inputs.windows_validation_script, '.ps1') || endsWith(inputs.smoke_script, '.ps1')) }}
+        uses: ScottyMac52/shared-github-workflows/.github/actions/setup-windows-powershell@d9f02f2b73e787b02aaf932435a74de57de35e10
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Verify portable Windows provider Python
         if: ${{ runner.os == 'Windows' }}
         id: portable
@@ -235,7 +240,7 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - name: Restore, build, test, validate and report
         id: dotnet
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@c45d6cafe59ce3b78fe5fc5c0fa8206ba7b62579
         with:
           operation: run
           python_path: ${{ steps.portable.outputs.python_path }}
@@ -309,7 +314,7 @@ jobs:
       - name: Verify and index stage diagnostics
         id: aggregate
         if: ${{ !cancelled() }}
-        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@2e92a4752e9843e460552f0fa556bbc3f39bb565
+        uses: ScottyMac52/shared-github-workflows/.github/actions/dotnet-quality@c45d6cafe59ce3b78fe5fc5c0fa8206ba7b62579
         env:
           SHARED_CI_SUMMARY_DIRECTORY: ${{ steps.report-directory.outputs.report_directory }}
         with:

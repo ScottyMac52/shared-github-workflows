@@ -21,3 +21,14 @@ test('deployment transaction matrix is not cancelled mid-operation',()=>{
   assert.equal(jobs.deploy.strategy['fail-fast'],false);
   assert.deepEqual(jobs.deploy.needs,['preflight']);
 });
+
+test('Windows .NET PowerShell hooks bootstrap PowerShell before provider execution',()=>{
+  const steps=load('v1-dotnet-ci.yml').jobs.quality.steps;
+  const bootstrap=steps.findIndex(s=>s.uses?.includes('/setup-windows-powershell@'));
+  const execution=steps.findIndex(s=>s.id==='dotnet');
+  assert.ok(bootstrap>=0 && bootstrap<execution);
+  for(const input of ['validation_script','windows_validation_script','smoke_script']){
+    assert.ok(steps[bootstrap].if.includes("endsWith(inputs."+input+", '.ps1')"));
+  }
+  assert.ok(steps[bootstrap].if.includes("runner.os == 'Windows'"));
+});
